@@ -1,0 +1,258 @@
+@import "@fontsource/fredoka/latin-700.css";
+@import "@fontsource/fredoka/latin-ext-700.css";
+@import "@fontsource/nunito/latin-800.css";
+@import "@fontsource/nunito/latin-ext-800.css";
+* {
+  box-sizing: border-box;
+  touch-action: none;
+  user-select: none;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #102653;
+  color: white;
+  text-align: center;
+  font:
+    800 clamp(14px, 2.4vh, 24px) Nunito,
+    sans-serif;
+}
+[hidden] {
+  display: none !important;
+}
+canvas,
+#overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+button,
+#guide,
+#hud > div,
+section {
+  background: #0b214be8;
+  border: 2px solid #a2dcff60;
+  box-shadow: 0 4px 10px #07133455;
+  border-radius: 4em;
+  color: white;
+  font: inherit;
+  padding: 0.45em 1em;
+}
+button {
+  cursor: pointer;
+  transition:
+    transform 0.15s,
+    filter 0.15s;
+}
+button:hover {
+  filter: brightness(1.16);
+  transform: scale(1.04);
+}
+button:active {
+  transform: translateY(3px);
+}
+#tools,
+#hud,
+#guide,
+#controls {
+  display: flex;
+  position: fixed;
+  gap: 0.45em;
+  align-items: center;
+}
+#tools {
+  right: 2vw;
+  top: 3vh;
+}
+#tools button,
+#controls button {
+  padding: 0;
+  width: 2.55em;
+  height: 2.55em;
+  font: 700 1.15em Fredoka;
+}
+svg {
+  width: 53%;
+  vertical-align: middle;
+}
+#home {
+  position: fixed;
+  top: 12%;
+  left: 58%;
+  transform: translateX(-50%);
+}
+h1 {
+  font: 700 min(14vh, 9vw)/0.79 Fredoka;
+  letter-spacing: -0.04em;
+  margin: 0 0 0.36em;
+  transform: rotate(-6deg) skew(-6deg);
+  color: #fffdf1;
+  filter: drop-shadow(0 0.065em #193365) drop-shadow(0 0.05em 0.06em #11235399);
+  text-shadow: 0 0.04em #b8e4ff;
+}
+h1 span {
+  color: #ffdc54;
+  text-shadow: 0 0.045em #ee8523;
+}
+.cta {
+  font: 700 clamp(19px, 4vh, 44px) Fredoka;
+  background: linear-gradient(#ff6362, #ed173f);
+  border: 0.1em solid #fff4d9;
+  box-shadow:
+    inset 0 0.1em #ffffff50,
+    0 0.16em #9c1739,
+    0 0.25em 0.5em #06133780;
+  padding: 0.35em 1.45em;
+  text-shadow: 0 2px #ac2137;
+}
+#guide {
+  bottom: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  gap: 0.65em;
+}
+b {
+  background: #00aa79;
+  border: 2px solid #afffdf;
+  border-radius: 50%;
+  width: 1.55em;
+  line-height: 1.36;
+  display: inline-block;
+}
+b + b,
+#guide b:last-of-type {
+  background: #ed3048;
+  border-color: #ffc7c8;
+}
+i {
+  height: 1.4em;
+  border-left: 1px solid #ffffff55;
+  margin: 0 0.3em;
+}
+#hud {
+  top: 3vh;
+  left: 2vw;
+  font-family: Fredoka;
+}
+#points {
+  color: #ffe478;
+}
+#lives {
+  color: #ff5876;
+}
+#controls {
+  bottom: 4%;
+  left: 3%;
+  right: 3%;
+}
+#controls button {
+  font-size: 1.5em;
+}
+#controls #drop {
+  margin-left: auto;
+  background: #ef254f;
+  width: 4em;
+}
+#overlay {
+  background: #05163780;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(5px);
+}
+section {
+  border-radius: 1.7em;
+  width: min(92vw, 24em);
+  padding: 1.35em;
+  line-height: 1.6;
+}
+h2 {
+  font: 700 2em Fredoka;
+  color: #ffdf72;
+  margin: 0 0 0.3em;
+}
+section button {
+  display: block;
+  margin: 1em auto 0;
+}
+#menu {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  background: none;
+}
+@media (max-height: 500px) {
+  section {
+    font-size: 12px;
+  }
+  #tools button {
+    font-size: 1em;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #home {
+    left: 50%;
+    top: 10%;
+  }
+  h1 {
+    font-size: 14vw;
+  }
+  #hud {
+    gap: 2px;
+    font-size: 12px;
+  }
+  #hud > div {
+    padding: 0.5em;
+  }
+  #tools {
+    gap: 2px;
+  }
+  #tools button {
+    font-size: 14px;
+  }
+}
+
+#hud #points {
+  color: #ffe478;
+}
+#hud #lives {
+  color: #ff5876;
+}
+@media (min-aspect-ratio: 19/14) and (max-aspect-ratio: 16/10) {
+  #home {
+    left: 60%;
+  }
+}
+@media (max-aspect-ratio: 19/14) {
+  #home {
+    left: 50%;
+    top: 4%;
+  }
+  h1 {
+    font-size: min(10vh, 13vw);
+  }
+  #home .cta {
+    font-size: 3.1vh;
+  }
+}
+@media (max-aspect-ratio: 3/4) {
+  #home {
+    top: 12%;
+  }
+  h1 {
+    font-size: 15vw;
+  }
+  #guide {
+    bottom: 2%;
+  }
+}
+
+@media (max-aspect-ratio: 3/4) {
+  #controls {
+    bottom: 1%;
+  }
+  #controls button {
+    font-size: 1.22em;
+  }
+}

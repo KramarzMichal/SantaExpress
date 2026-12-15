@@ -1,0 +1,565 @@
+import * as T from "three";
+import "./style.css";
+import { backdrop } from "./sky";
+import { house, gift, pine, sleigh } from "./models";
+const $ = (id: string) => document.getElementById(id)!;
+const renderer = new T.WebGLRenderer({ canvas: $("world"), antialias: true });
+const scene = new T.Scene(),
+  cam = new T.OrthographicCamera();
+const ctx = ($("fx") as HTMLCanvasElement).getContext("2d")!;
+const sun = new T.DirectionalLight(0xffeed9, 2.25);
+sun.position.set(6, 9, 5);
+const rim = new T.DirectionalLight(0x9ddfff, 3);
+rim.position.set(-4, 5, -4);
+scene.add(sun, rim, new T.HemisphereLight(0xd0eaff, 0xffb7da, 1.66));
+const hero = sleigh(scene),
+  templates = Array.from({ length: 4 }, (_, i) => house(new T.Group(), i)),
+  houses = Array.from({ length: 10 }, (_, i) => ({
+    o: templates[i % 4].clone(),
+    good: true,
+    done: false,
+    flash: 0,
+  }));
+scene.add(...houses.map((h) => h.o));
+const tree = pine(scene),
+  trees = Array.from({ length: 24 }, () => {
+    const o = tree.clone();
+    scene.add(o);
+    return o;
+  });
+tree.visible = false;
+const packs = Array.from({ length: 9 }, (_, i) => ({
+  o: gift(scene, ["#ff1637", "#02af88", "#ad37dc"][i % 3]),
+  v: 0,
+  vy: 0,
+  ax: 0,
+}));
+let W = 24,
+  H = 14,
+  S = 1,
+  A = 4,
+  Y = 9,
+  mode = "home",
+  t = 0,
+  dist = 0,
+  speed = 5,
+  wind = 0,
+  combo = 0,
+  lives = 3,
+  score = 0,
+  record = 0,
+  cool = 0,
+  magic = 0,
+  bonus = "",
+  timer = 0,
+  throwTime = 0;
+let touch = matchMedia("(pointer:coarse)").matches;
+const bonusObj = gift(scene, "#25def2");
+function resize() {
+  const prev = A;
+  const w = innerWidth,
+    h = innerHeight,
+    d = Math.min(devicePixelRatio, 1.65);
+  S = Math.min(h / 14, w / 15);
+  W = w / S;
+  H = h / S;
+  A = Math.min(W * 0.205, 5.2);
+
+  if (mode != "home" && mode != "help") {
+    for (const { o } of [...houses, ...packs]) o.position.x += A - prev;
+    bonusObj.position.x += A - prev;
+  } else houses.forEach((h, i) => (h.o.position.x = W * 0.127 + i * 6.65));
+  renderer.setPixelRatio(d);
+  renderer.setSize(w, h);
+  ctx.canvas.width = w * d;
+  ctx.canvas.height = h * d;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  Object.assign(cam, {
+    left: 0,
+    right: W,
+    top: H / 2,
+    bottom: -H / 2,
+    near: 0.1,
+    far: 100,
+  });
+  cam.position.set(0, H / 2 + 6, 30);
+  cam.rotation.x = -Math.atan(0.2);
+  cam.updateProjectionMatrix();
+  if (scene.background instanceof T.Texture) scene.background.dispose();
+  const tex = new T.CanvasTexture(backdrop());
+  tex.colorSpace = T.SRGBColorSpace;
+  scene.background = tex;
+}
+resize();
+window.onresize = resize;
+let audio: AudioContext | undefined,
+  mute = false,
+  note = 0,
+  next = 0;
+function bell(f: number, len = 0.32, vol = 0.09) {
+  if (!audio || mute) return;
+  const osc = audio.createOscillator(),
+    gain = audio.createGain(),
+    now = audio.currentTime;
+  osc.frequency.value = f;
+  gain.gain.setValueAtTime(vol, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + len);
+  osc.connect(gain);
+  gain.connect(audio.destination);
+  osc.start();
+  osc.stop(now + len);
+}
+function soundIcon() {
+  $("sound").innerHTML =
+    '<svg viewBox="0 0 24 24"><path fill="white" d="M2 9h4l6-5v16l-6-5H2z"/><path stroke="white" stroke-width="2" fill="none" d="' +
+    (mute ? "M15 9l7 7m0-7l-7 7" : "M15 8q4 4 0 8m3-11q7 7 0 14") +
+    '"/></svg>';
+}
+soundIcon();
+$("sound").onclick = () => {
+  audio ??= new AudioContext();
+  mute = !mute;
+  soundIcon();
+  bell(784);
+};
+const keys = new Set<string>();
+function display(m: string) {
+  mode = m;
+  keys.clear();
+  for (const id of ["home", "guide", "help"]) $(id).hidden = m != "home";
+  for (const id of ["hud", "pause"]) $(id).hidden = m != "play";
+  $("controls").hidden = !touch || m != "play";
+  $("overlay").hidden = ["play", "home"].includes(m);
+  $("menu").hidden = m == "help";
+  document.querySelector("h2")!.textContent =
+    m == "end" ? "Koniec trasy" : m == "help" ? "Jak grać?" : "Przerwa";
+  $("message").innerHTML =
+    m == "end"
+      ? "Wynik <strong>" + score + "</strong> &nbsp; • &nbsp; Rekord " + record
+      : "Dostarczaj prezenty do kominów z zieloną gwiazdką. Omijaj czerwone krzyżyki.<br><br>" +
+        (touch
+          ? "▲ ▼ &nbsp; Wysokość lotu<br>Zrzuć &nbsp; Prezent"
+          : "↑ ↓ lub W S &nbsp; Lot<br>Spacja lub kliknięcie &nbsp; Prezent<br>Esc &nbsp; Pauza") +
+        "<br><br>Unikaj pomyłek i zbieraj błękitne paczki. Pięć idealnych trafień uruchamia magię!";
+  $("resume").textContent =
+    m == "end" ? "Jeszcze raz" : m == "help" ? "Graj" : "Wznów";
+}
+const random = (a: number, b: number) => a + Math.random() * (b - a);
+const sparks: {
+    x: number;
+    y: number;
+    v: number;
+    u: number;
+    life: number;
+    c: string;
+  }[] = [],
+  labels: { x: number; y: number; s: string; c: string; life: number }[] = [];
+function burst(x: number, y: number, s: string, c = "#ffe55e") {
+  labels.push({ x, y, s, c, life: 1.24 });
+  for (let i = 0; i < 24; i++)
+    sparks.push({
+      x,
+      y,
+      v: random(-3, 3),
+      u: random(1, 6),
+      life: random(0.3, 1),
+      c,
+    });
+}
+function reset(home = false) {
+  dist = combo = score = cool = wind = magic = timer = throwTime = 0;
+  speed = 4.6;
+  lives = 3;
+  Y = 9;
+  bonus = "";
+  sparks.length = labels.length = 0;
+  houses.forEach((h, i) => {
+    h.done = false;
+    h.good = i % 3 != 1;
+    h.flash = 0;
+    h.o.position.set(
+      (home ? W * 0.127 : A + 8) + i * 6.65,
+      [4.7, 3.8, 4.35, 5.25][i % 4],
+      0,
+    );
+  });
+  trees.forEach((o, i) => {
+    o.position.set(i * 3 - 3, -1, i % 2 ? -4 : 1.8);
+    o.scale.setScalar(i % 2 ? random(1.05, 1.66) : random(0.45, 0.82));
+  });
+  packs.forEach((p) => (p.o.visible = false));
+  bonusObj.position.set(30, 9, 0);
+  try {
+    record = Number(localStorage.santaRecord) || 0;
+  } catch {}
+  bonusObj.visible = !home;
+  display(home ? "home" : "play");
+}
+reset(true);
+function start() {
+  audio ??= new AudioContext();
+  audio.resume();
+  bell(660);
+  if (mode == "pause") display("play");
+  else reset();
+}
+$("start").onclick = $("resume").onclick = start;
+$("menu").onclick = () => reset(true);
+$("help").onclick = () => display("help");
+$("pause").onclick = () => display("pause");
+window.onblur = () => {
+  if (mode == "play") display("pause");
+};
+function drop() {
+  if (mode != "play" || cool > 0) return;
+  const p = packs.find((p) => !p.o.visible);
+  if (!p) return;
+  p.o.visible = true;
+  p.o.position.set(A, Y - 0.68, 0);
+  p.v = speed * 0.84;
+  p.vy = 0;
+  p.ax = wind;
+  cool = 0.35;
+  throwTime = 0.4;
+  bell(392, 0.18);
+}
+window.onkeydown = (e) => {
+  if (["Space", "ArrowUp", "ArrowDown", "Enter"].includes(e.code))
+    e.preventDefault();
+  if (e.repeat) return;
+  keys.add(e.code);
+  if (e.code == "Escape" || e.code == "KeyP") {
+    if (mode == "play") display("pause");
+    else if (mode == "pause") start();
+    else reset(true);
+  }
+  if (e.code == "Space" || e.code == "Enter") {
+    if (mode == "play") drop();
+    else start();
+  }
+};
+window.onkeyup = (e) => keys.delete(e.code);
+$("fx").onpointerdown = drop;
+$("drop").onpointerdown = drop;
+for (const [id, key] of [
+  ["up", "KeyW"],
+  ["down", "KeyS"],
+]) {
+  $(id).onpointerdown = (e) => {
+    $(id).setPointerCapture(e.pointerId);
+    keys.add(key);
+  };
+  $(id).onlostpointercapture = () => keys.delete(key);
+}
+function miss(x: number, y: number) {
+  if (bonus == "Tarcza" && timer > 0) {
+    timer = 0;
+    burst(x, y, "Tarcza!");
+    return;
+  }
+  lives--;
+  combo = 0;
+  bell(147, 0.55);
+  burst(x, y, "−1 ♥", "#ff8199");
+  if (lives <= 0) {
+    record = Math.max(score, record);
+    try {
+      localStorage.santaRecord = record;
+    } catch {}
+    display("end");
+  }
+}
+function hit(h: (typeof houses)[number], err: number) {
+  h.done = true;
+  const { x, y } = h.o.position;
+  if (!h.good) {
+    miss(x, y);
+    return;
+  }
+  combo++;
+  h.flash = 1;
+  const perfect = err < 0.24;
+  score +=
+    (perfect ? 200 : 100) *
+    Math.min(5, 1 + Math.floor(combo / 4)) *
+    (timer > 0 && bonus == "Punkty ×2" ? 2 : 1);
+  burst(x, y, perfect ? "Idealnie!" : "Brawo!");
+  bell(660 * 2 ** ((combo % 8) / 12));
+  bell(990, 0.55, 0.04);
+  if (perfect && ++magic == 5) {
+    magic = 0;
+    bonus = "Magia";
+    timer = 7;
+  }
+}
+function update(dt: number) {
+  if (t > next) {
+    next = t + 0.37;
+    const f = [
+      523, 659, 784, 988, 880, 784, 659, 587, 494, 587, 784, 880, 784, 659, 587,
+      392,
+    ][note++ % 16];
+    bell(f, 1, 0.022);
+    if (note % 4 == 1) bell(f / 4, 1.4, 0.035);
+  }
+  speed = Math.min(9, 4.6 + dist / 145);
+  const dx = speed * dt;
+  dist += dx;
+  wind = dist < 35 ? 0 : Math.round(3 * Math.sin(dist * 0.066));
+  Y = T.MathUtils.clamp(
+    Y +
+      dt *
+        6 *
+        (Number(keys.has("KeyW") || keys.has("ArrowUp")) -
+          Number(keys.has("KeyS") || keys.has("ArrowDown"))),
+    7.25,
+    Math.min(12.5, H - 2.95),
+  );
+  cool -= dt;
+  timer -= dt;
+  throwTime -= dt;
+  for (const o of trees) {
+    o.position.x -= dx * (o.position.z < 0 ? 0.69 : 1.16);
+    if (o.position.x < -3) o.position.x += 72;
+  }
+  const b = bonusObj.position;
+  b.x -= dx;
+  bonusObj.rotation.y = t * 3;
+  if (b.x < 0 || Math.hypot(b.x - A, b.y - Y) < 1.32) {
+    if (b.x >= 0) {
+      bonus = ["Tarcza", "Punkty ×2", "Magnes"][Math.floor(random(0, 3))];
+      timer = 10;
+      burst(A, Y, bonus);
+      bell(1320);
+    }
+    b.set(W + random(19, 31), random(7.5, 11), 0);
+  }
+  for (const h of houses) {
+    const a = h.o.position;
+    a.x -= dx;
+    h.flash = Math.max(0, h.flash - dt);
+    if (!h.done && a.x < A - 1.65) {
+      h.done = true;
+      if (h.good) miss(a.x, a.y);
+      else score += 25;
+    }
+    if (mode != "play") return;
+    if (!h.done && h.good && timer > 0 && bonus == "Magia" && a.x < A + 2)
+      hit(h, 0.28);
+    if (a.x < -4) {
+      a.set(
+        Math.max(...houses.map((v) => v.o.position.x)) + random(5.9, 7.8),
+        random(3.55, 5.3),
+        0,
+      );
+      h.done = false;
+      h.good = Math.random() > 0.32;
+    }
+  }
+  for (const p of packs)
+    if (p.o.visible) {
+      const a = p.o.position,
+        old = a.y;
+      a.x += (p.v + (p.ax * dt) / 2) * dt - dx;
+      p.v += p.ax * dt;
+      a.y += (p.vy - 9 * dt) * dt;
+      p.vy -= 18 * dt;
+      p.o.rotation.z += dt * 5;
+      for (const h of houses) {
+        const { x, y } = h.o.position,
+          err = Math.abs(x - a.x);
+        if (
+          old >= y &&
+          a.y <= y &&
+          err < (timer > 0 && bonus == "Magnes" && h.good ? 1.85 : 0.7)
+        ) {
+          p.o.visible = false;
+          if (!h.done) hit(h, err);
+          break;
+        }
+      }
+      if (a.y < 2 && p.o.visible) {
+        p.o.visible = false;
+        combo = 0;
+      }
+      if (mode != "play") return;
+    }
+  $("points").textContent =
+    "★ " + score + "   ×" + Math.min(5, 1 + Math.floor(combo / 4));
+  $("lives").textContent = "♥".repeat(lives);
+  $("wind").textContent = (wind < 0 ? "← " : "→ ") + Math.abs(wind) + " m/s";
+}
+
+const flakes = Array.from({ length: 220 }, () => [
+  Math.random(),
+  Math.random(),
+  random(0.4, 2.1),
+]);
+function draw(dt: number) {
+  const home = mode == "home" || mode == "help";
+  const x = (home && W < 19 ? W * 0.32 : A) + (home ? 0.24 * Math.sin(t) : 0),
+    y = home ? (W < 19 ? H * 0.48 : H * 0.59) + 0.22 * Math.sin(t * 2) : Y;
+  hero.root.position.set(x, y, 0);
+  hero.root.scale.setScalar(Math.min(1, W / 22));
+  hero.animate(
+    t,
+    home
+      ? 0.3 + 0.33 * Math.sin(t * 4)
+      : Math.sin(Math.max(0, throwTime) * 7.85),
+  );
+  renderer.render(scene, cam);
+  const g = ctx;
+  g.clearRect(0, 0, innerWidth, innerHeight);
+  g.save();
+  g.scale(S, S);
+  g.translate(0, H / 2);
+  function sy(h: number) {
+    return (H / 2 - h) * 0.98058;
+  }
+  function disc(x: number, y: number, r: number, c: string) {
+    g.fillStyle = c;
+    g.beginPath();
+    g.arc(x, y, r, 0, 7);
+    g.fill();
+  }
+  function glow(x: number, y: number, r: number, c: string) {
+    const a = g.createRadialGradient(x, y, 0, x, y, r);
+    a.addColorStop(0, c + "90");
+    a.addColorStop(1, c + "00");
+    g.fillStyle = a;
+    g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  const scale = hero.root.scale.x;
+  glow(
+    x + 5.3 * scale,
+    sy(y + (1.42 + 0.16 * Math.sin(t * 7)) * scale),
+    0.58 * scale,
+    "#ff4324",
+  );
+  for (let j = 0; j < 57; j++) {
+    const f = (t * 1.35 + j / 57) % 1;
+    disc(
+      x - 1.23 * scale - f * 4,
+      sy(y) + 0.53 + f * 0.42 * Math.sin(j * 23 + f * 3),
+      (0.064 - 0.056 * f) * (1 + 0.3 * Math.sin(j * 17)),
+      "#ffda69",
+    );
+  }
+  for (const h of houses) {
+    const { x, y } = h.o.position;
+    if (x > W + 4) continue;
+    for (const a of [-1.17, 0, 1.17])
+      glow(x - 1.18 + a, sy(y - (a ? 3.31 : 1.7)) + 0.35, 0.99, "#ffad29");
+    if (h.flash) glow(x, sy(y), h.flash * 2, "#ffdf67");
+    if (h.done || home) continue;
+
+    const flight = Math.sqrt((Y - 0.68 - y) / 9);
+    const error = Math.abs(
+      A + speed * 0.84 * flight + (wind * flight * flight) / 2 - x,
+    );
+    if (error < 0.7) {
+      glow(x, sy(y), 1.25, h.good ? "#74ffae" : "#ff203c");
+      g.strokeStyle = h.good ? "#8effc5" : "#ff5463";
+      g.lineWidth = 0.07;
+      g.beginPath();
+      g.ellipse(x, sy(y), 0.76, 0.18, 0, 0, 7);
+      g.stroke();
+    }
+    const z = sy(y) - 0.85 + 0.055 * Math.sin(t * 4 + x),
+      c = h.good ? "#00ad78" : "#ee2146";
+    glow(x, z, 1.04, c);
+    disc(x, z, 0.45, "#fffada");
+    disc(x, z, 0.395, c);
+    g.fillStyle = "#fffee1";
+    g.beginPath();
+    if (h.good) {
+      for (let j = 0; j < 10; j++) {
+        let a = j * 0.628,
+          r = j % 2 ? 0.134 : 0.308;
+        g.lineTo(x + r * Math.sin(a), z - r * Math.cos(a));
+      }
+      g.fill();
+    } else {
+      g.lineWidth = 0.107;
+      g.lineCap = "round";
+      g.strokeStyle = "white";
+      for (let i of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(x - 0.16, z - 0.16 * i);
+        g.lineTo(x + 0.16, z + 0.16 * i);
+        g.stroke();
+      }
+    }
+  }
+  if (!home) {
+    for (let f = 0.04; f < 1.2; f += 0.077) {
+      const u = A + speed * 0.84 * f + 0.5 * wind * f * f,
+        v = Y - 0.68 - 9 * f * f;
+      if (v < 3.6) break;
+      disc(u, sy(v), 0.064, "#fffcdddf");
+    }
+    const b = bonusObj.position;
+    glow(b.x, sy(b.y), 0.85, "#42fdff");
+  }
+  for (const [a, b, r] of flakes)
+    disc(
+      ((a + 2e4 - t * 0.013 * r) % 1) * W + 0.21 * Math.sin(t + a * 43),
+      (((b + t * 0.045 * r) % 1) - 0.5) * H,
+      0.026 * r,
+      "#ffffffaa",
+    );
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const s = sparks[i];
+    s.life -= dt;
+    s.x += (s.v - speed * 0.58) * dt;
+    s.y += s.u * dt;
+    s.u -= 7 * dt;
+    if (s.life <= 0) sparks.splice(i, 1);
+    else disc(s.x, sy(s.y), s.life * 0.092, s.c);
+  }
+  g.restore();
+  g.textAlign = "center";
+  g.lineJoin = "round";
+  function label(x: number, y: number, s: string, c: string) {
+    g.font = "700 " + Math.max(14, 0.46 * S) + "px Fredoka";
+    g.strokeStyle = "#142856";
+    g.lineWidth = 5;
+    g.strokeText(s, x, y);
+    g.fillStyle = c;
+    g.fillText(s, x, y);
+  }
+  for (let i = labels.length - 1; i >= 0; i--) {
+    const a = labels[i];
+    a.life -= dt;
+    a.y += dt * 1.6;
+    a.x -= dt * 1.2;
+    if (a.life <= 0) labels.splice(i, 1);
+    else label(a.x * S, (sy(a.y) + H / 2 - 1) * S, a.s, a.c);
+  }
+  if (!home)
+    label(
+      innerWidth * 0.52,
+      Math.max(80, S),
+      timer > 0
+        ? bonus + " • " + Math.ceil(timer) + " s"
+        : "✦ " + magic + "/5   •   Seria " + combo,
+      "#fff2b0",
+    );
+}
+let last = performance.now();
+function frame(now: number) {
+  let dt = Math.min(0.09, (now - last) / 1000);
+  last = now;
+  if (mode == "play" || mode == "home") t += dt;
+  else dt = 0;
+  if (mode == "play") {
+    let left = dt;
+    while (left > 0 && mode == "play") {
+      update(Math.min(left, 0.01));
+      left -= 0.01;
+    }
+  }
+  draw(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

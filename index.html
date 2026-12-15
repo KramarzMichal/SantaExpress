@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pl">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, user-scalable=no"
+  /><title>Santa Express</title>
+  <body>
+    <canvas id="world"></canvas><canvas id="fx"></canvas>
+    <div id="tools">
+      <button id="sound" aria-label="Dźwięk"></button
+      ><button id="help" aria-label="Zasady">?</button
+      ><button id="pause" hidden>Ⅱ</button>
+    </div>
+    <div id="home">
+      <h1>Santa<br /><span>Express</span></h1>
+      <button class="cta" id="start">▶ &nbsp;Graj</button>
+    </div>
+    <div id="guide"><b>★</b> Traf w komin <i></i><b>×</b> Omiń dom</div>
+    <div id="hud" hidden>
+      <div id="points"></div>
+      <div id="lives"></div>
+      <div id="wind"></div>
+    </div>
+    <div id="controls" hidden>
+      <button id="up">▲</button><button id="down">▼</button
+      ><button id="drop">Zrzuć</button>
+    </div>
+    <div id="overlay" hidden>
+      <section>
+        <h2></h2>
+        <div id="message"></div>
+        <button class="cta" id="resume"></button
+        ><button id="menu">Menu główne</button>
+      </section>
+    </div>
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>

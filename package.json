@@ -1,0 +1,28 @@
+{
+  "name": "santa",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "tsc && vite build && node test.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "node check.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@fontsource/fredoka": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
+    "@types/three": "^0.187.0",
+    "playwright": "^1.66.0",
+    "three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vite-plugin-singlefile": "^2.3.4"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}
