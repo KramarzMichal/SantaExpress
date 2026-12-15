@@ -12,6 +12,9 @@ sun.position.set(6, 9, 5);
 const rim = new T.DirectionalLight(0x9ddfff, 3);
 rim.position.set(-4, 5, -4);
 scene.add(sun, rim, new T.HemisphereLight(0xd0eaff, 0xffb7da, 1.66));
+const deliveryLight = new T.PointLight(0xffaa43, 0, 5);
+const magicLight = new T.PointLight(0x66edff, 0, 7);
+scene.add(deliveryLight, magicLight);
 const hero = sleigh(scene),
   templates = Array.from({ length: 4 }, (_, i) => house(new T.Group(), i)),
   houses = Array.from({ length: 10 }, (_, i) => ({
@@ -20,6 +23,7 @@ const hero = sleigh(scene),
     done: false,
     flash: 0,
   }));
+const enchantedPack = gift(scene, "#ffc132");
 scene.add(...houses.map((h) => h.o));
 const tree = pine(scene),
   trees = Array.from({ length: 24 }, () => {
@@ -50,6 +54,7 @@ let W = 24,
   record = 0,
   cool = 0,
   magic = 0,
+  magicTime = 0,
   bonus = "",
   timer = 0,
   throwTime = 0;
@@ -167,7 +172,16 @@ function burst(x: number, y: number, s: string, c = "#ffe55e") {
     });
 }
 function reset(home = false) {
-  dist = combo = score = cool = wind = magic = timer = throwTime = 0;
+  dist =
+    combo =
+    score =
+    cool =
+    wind =
+    magic =
+    magicTime =
+    timer =
+    throwTime =
+      0;
   speed = 4.6;
   lives = 3;
   Y = 9;
@@ -288,8 +302,7 @@ function hit(h: (typeof houses)[number], err: number) {
   bell(990, 0.55, 0.04);
   if (perfect && ++magic == 5) {
     magic = 0;
-    bonus = "Magia";
-    timer = 7;
+    magicTime = 7;
   }
 }
 function update(dt: number) {
@@ -317,6 +330,7 @@ function update(dt: number) {
   );
   cool -= dt;
   timer -= dt;
+  magicTime = Math.max(0, magicTime - dt);
   throwTime -= dt;
   for (const o of trees) {
     o.position.x -= dx * (o.position.z < 0 ? 0.69 : 1.16);
@@ -344,8 +358,7 @@ function update(dt: number) {
       else score += 25;
     }
     if (mode != "play") return;
-    if (!h.done && h.good && timer > 0 && bonus == "Magia" && a.x < A + 2)
-      hit(h, 0.28);
+    if (!h.done && h.good && magicTime > 0 && a.x < A + 2) hit(h, 0.28);
     if (a.x < -4) {
       a.set(
         Math.max(...houses.map((v) => v.o.position.x)) + random(5.9, 7.8),
@@ -397,16 +410,51 @@ const flakes = Array.from({ length: 220 }, () => [
 ]);
 function draw(dt: number) {
   const home = mode == "home" || mode == "help";
-  const x = (home && W < 19 ? W * 0.32 : A) + (home ? 0.24 * Math.sin(t) : 0),
+  const x =
+      (home ? (W < 19 ? W * 0.34 : Math.min(3.35, W * 0.13)) : A) +
+      (home ? 0.24 * Math.sin(t) : 0),
     y = home ? (W < 19 ? H * 0.48 : H * 0.59) + 0.22 * Math.sin(t * 2) : Y;
   hero.root.position.set(x, y, 0);
-  hero.root.scale.setScalar(Math.min(1, W / 22));
+  hero.root.scale.setScalar(Math.min(1, W / (home && W >= 19 ? 26 : 20)));
   hero.animate(
     t,
     home
       ? 0.3 + 0.33 * Math.sin(t * 4)
       : Math.sin(Math.max(0, throwTime) * 7.85),
   );
+
+  const power = Math.min(1, magicTime * 2, (7 - magicTime) * 4);
+  // Keep the guided flight inside the seven-second effect, even at low speed.
+  const target =
+    magicTime > 0 &&
+    houses.find((h) => {
+      const remaining = h.o.position.x - A - 2;
+      return (
+        h.good &&
+        !h.done &&
+        remaining >= 0 &&
+        remaining < speed * Math.min(0.54, magicTime)
+      );
+    });
+  enchantedPack.visible = !!target;
+  if (target) {
+    const chimney = target.o.position;
+    const f = 1 - (chimney.x - A - 2) / (speed * 0.54);
+    enchantedPack.position.set(
+      A + f * 2,
+      T.MathUtils.lerp(Y - 0.7, chimney.y, f * f),
+      0,
+    );
+    enchantedPack.rotation.y = f * Math.PI * 2;
+  }
+  magicLight.position.set(x + 2 * hero.root.scale.x, y - 1, 2.1);
+  magicLight.intensity = power * (15 + 3 * Math.sin(t * 5));
+  const lit = houses.reduce((a, b) => (a.flash > b.flash ? a : b));
+  deliveryLight.position.copy(lit.o.position);
+  deliveryLight.position.x -= 1;
+  deliveryLight.position.y -= 1.4;
+  deliveryLight.position.z = 3.1;
+  deliveryLight.intensity = lit.flash * 12;
   renderer.render(scene, cam);
   const g = ctx;
   g.clearRect(0, 0, innerWidth, innerHeight);
@@ -430,17 +478,51 @@ function draw(dt: number) {
     g.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
   const scale = hero.root.scale.x;
+
   glow(
-    x + 5.3 * scale,
-    sy(y + (1.42 + 0.16 * Math.sin(t * 7)) * scale),
+    hero.nose.x,
+    sy(hero.nose.y) + hero.nose.z * 0.196,
     0.58 * scale,
     "#ff4324",
   );
+  function sparkle(x: number, y: number, r: number) {
+    g.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const radius = i % 2 ? r * 0.24 : r,
+        angle = (i * Math.PI) / 4;
+      g.lineTo(
+        x + Math.cos(angle) * radius * 0.76,
+        y + Math.sin(angle) * radius,
+      );
+    }
+    g.fillStyle = "#fff6bb";
+    g.fill();
+  }
+  if (power) {
+    if (enchantedPack.visible) {
+      const { x, y } = enchantedPack.position;
+      glow(x, sy(y), 0.84, "#fff286");
+      sparkle(x + 0.27, sy(y) - 0.24, 0.17);
+    }
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    g.globalAlpha = power * 0.7;
+    for (let j = 0; j < 52; j++) {
+      const f = (t * 0.63 + j / 52) % 1;
+      const u = x + scale * (7.6 - 13 * f);
+      const v =
+        sy(y) + scale * (0.95 + 0.42 * Math.sin(f * 9 - t * 3) - 0.7 * (1 - f));
+      glow(u, v, 0.45 * scale, j % 2 ? "#249cff" : "#2af6c5");
+      if (j % 3 === 0)
+        sparkle(u, v + 0.32 * Math.sin(j * 23 + t * 5), 0.14 * scale);
+    }
+    g.restore();
+  }
   for (let j = 0; j < 57; j++) {
     const f = (t * 1.35 + j / 57) % 1;
     disc(
       x - 1.23 * scale - f * 4,
-      sy(y) + 0.53 + f * 0.42 * Math.sin(j * 23 + f * 3),
+      sy(y) + 0.53 * scale + f * 0.42 * Math.sin(j * 23 + f * 3),
       (0.064 - 0.056 * f) * (1 + 0.3 * Math.sin(j * 17)),
       "#ffda69",
     );
@@ -450,7 +532,35 @@ function draw(dt: number) {
     if (x > W + 4) continue;
     for (const a of [-1.17, 0, 1.17])
       glow(x - 1.18 + a, sy(y - (a ? 3.31 : 1.7)) + 0.35, 0.99, "#ffad29");
-    if (h.flash) glow(x, sy(y), h.flash * 2, "#ffdf67");
+
+    if (h.flash) {
+      const age = 1 - h.flash;
+      g.save();
+      g.globalCompositeOperation = "lighter";
+      g.globalAlpha = h.flash;
+      glow(x, sy(y), 1.6, "#ffca50");
+      for (let j = 0; j < 10; j++) {
+        const angle = (j * Math.PI) / 5;
+        const reach = 0.45 + 1.6 * Math.sqrt(age);
+        sparkle(
+          x + reach * Math.cos(angle),
+          sy(y) + reach * Math.sin(angle) - age,
+          0.2 * h.flash,
+        );
+      }
+      for (const side of [-1, 0, 1]) {
+        const strength = Math.sin(
+          Math.PI * Math.max(0, age - (side ? 0.22 : 0.06)),
+        );
+        glow(
+          x - 1.18 + side * 1.14,
+          sy(y - (side ? 3.31 : 1.7)) + 0.35,
+          1.9 * strength + 0.01,
+          "#ffb235",
+        );
+      }
+      g.restore();
+    }
     if (h.done || home) continue;
 
     const flight = Math.sqrt((Y - 0.68 - y) / 9);
@@ -540,9 +650,12 @@ function draw(dt: number) {
     label(
       innerWidth * 0.52,
       Math.max(80, S),
-      timer > 0
-        ? bonus + " • " + Math.ceil(timer) + " s"
-        : "✦ " + magic + "/5   •   Seria " + combo,
+      [
+        magicTime > 0
+          ? "✦ Magia " + Math.ceil(magicTime) + " s"
+          : "✦ " + magic + "/5",
+        timer > 0 ? bonus + " " + Math.ceil(timer) + " s" : "Seria " + combo,
+      ].join("   •   "),
       "#fff2b0",
     );
 }
