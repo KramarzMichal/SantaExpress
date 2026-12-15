@@ -337,6 +337,18 @@ section * {
     font-size: 12px;
   }
 }
+@media (max-width: 480px) and (orientation: portrait) {
+  #progress {
+    top: 100px;
+    bottom: auto;
+  }
+  #hud > div {
+    padding: 0.32em;
+  }
+  #hud {
+    font-size: 11px;
+  }
+}
 @media (max-height: 500px) {
   #routes {
     font-size: 0.95em;
@@ -354,6 +366,16 @@ section * {
   }
 }
 @media (max-aspect-ratio: 19/14) and (min-aspect-ratio: 3/4) {
+  #home {
+    top: 3%;
+    width: 75vw;
+  }
+  #home h1 {
+    font-size: min(10vh, 13vw);
+  }
+  #home .cta {
+    font-size: min(3vh, 3.8vw);
+  }
   #routes {
     display: inline-block;
     margin: 0.4em 0.4em;

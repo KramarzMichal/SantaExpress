@@ -110,7 +110,7 @@ function resize() {
   H = h / S;
   A = Math.min(W * 0.205, 5.2);
 
-  if (mode != "home" && mode != "help") {
+  if (mode != "home" && mode != "help" && mode != "map") {
     for (const { o } of [...houses, ...packs]) o.position.x += A - prev;
     bonusObj.position.x += A - prev;
   } else houses.forEach((h, i) => (h.o.position.x = W * 0.127 + i * 6.65));
@@ -506,7 +506,7 @@ function update(dt: number) {
         (Number(keys.has("KeyW") || keys.has("ArrowUp")) -
           Number(keys.has("KeyS") || keys.has("ArrowDown"))),
     7.25,
-    Math.min(12.5, H - 2.95),
+    Math.min(12.5, H - 3.12),
   );
   cool -= dt;
   timer -= dt;
@@ -627,7 +627,10 @@ function draw(dt: number) {
   const x =
       (home ? (W < 19 ? W * 0.34 : Math.min(3.35, W * 0.13)) : A) +
       (home ? 0.24 * Math.sin(t) : 0),
-    y = home ? (W < 19 ? H * 0.48 : H * 0.59) + 0.22 * Math.sin(t * 2) : Y;
+    y = home
+      ? (W < 19 ? H * (H >= 20 ? 0.406 : 0.45) : H * 0.59) +
+        0.22 * Math.sin(t * 2)
+      : Y;
   hero.root.position.set(x, y, 0);
   hero.root.scale.setScalar(Math.min(1, W / (home && W >= 19 ? 26 : 20)));
   hero.animate(
@@ -882,8 +885,8 @@ function draw(dt: number) {
   }
   if (!home)
     label(
-      innerWidth * 0.52,
-      Math.max(80, S),
+      innerWidth * (W >= 19 ? 0.708 : 0.52),
+      W >= 19 ? Math.max(59, 1.52 * S) : Math.max(80, S),
       [
         magicTime > 0
           ? "✦ Magia " + Math.ceil(magicTime) + " s"
