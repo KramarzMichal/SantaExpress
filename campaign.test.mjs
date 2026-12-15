@@ -7,7 +7,12 @@ const browser = await chromium.launch({
   args: ["--enable-unsafe-swiftshader"],
 });
 try {
-  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+  const page = await browser.newPage({
+    viewport: process.env.PREVIEW
+      ? { width: 960, height: 540 }
+      : { width: 400, height: 225 },
+  });
+  page.setDefaultTimeout(90000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.addInitScript(() => {
@@ -27,7 +32,14 @@ try {
   });
   const click = (selector) =>
     page.evaluate((s) => document.querySelector(s).click(), selector);
-  const advance = (ms) => page.evaluate((n) => window.elapse(n), ms);
+  // Give software WebGL a chance to drain its queue between bursts of frames.
+  const advance = async (ms) => {
+    while (ms > 0) {
+      const batch = Math.min(900, ms);
+      await page.evaluate((n) => window.elapse(n), batch);
+      ms -= batch;
+    }
+  };
   const snap = async (name) => {
     if (process.env.PREVIEW) await page.screenshot({ path: name + ".png" });
   };
