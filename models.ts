@@ -761,3 +761,67 @@ export function marketTree(p: Parent) {
   }
   return bake(tree);
 }
+
+export function gondolaLift(p: Parent) {
+  const lift = group(p, 0, 0, -6);
+  const wire = new T.Line(
+    new T.BufferGeometry(),
+    new T.LineBasicMaterial({ color: 0x293853 }),
+  );
+  lift.add(wire);
+  const cars = [red, "#137d9d"].map((color) => {
+    const pivot = group(lift);
+    const cabin = group(pivot, 0, -1.47, 0);
+    cabin.rotation.y = -0.31;
+    box(cabin, color, 0, 0, 0, 1.56, 1.27, 1.25, 0.194);
+    box(cabin, "#183955", 0, 0.137, 0, 1.59, 0.738, 1.272, 0.132);
+    box(cabin, snow, 0, 0.607, 0, 1.688, 0.19, 1.386, 0.091);
+    for (const s of [-1, 1]) {
+      box(
+        cabin,
+        "!#ffcb71",
+        s * 0.344,
+        0.133,
+        0.644,
+        0.577,
+        0.546,
+        0.046,
+        0.023,
+      );
+      box(cabin, "!#ffe79d", 0.797, 0.133, s * 0.277, 0.041, 0.556, 0.44, 0.02);
+      ball(cabin, "!#ffe594", s * 0.545, -0.389, 0.626, 0.126);
+    }
+    for (const r of [0, Math.PI / 2])
+      box(cabin, white, 0, -0.394, 0.637, 0.09, 0.38, 0.04).rotation.z = r;
+    bake(cabin);
+    const carriage = group(pivot);
+    box(carriage, "#263251", 0, -0.361, 0, 0.114, 0.839, 0.113);
+    box(carriage, "#23304e", 0, 0, 0, 0.633, 0.13, 0.142);
+    bake(carriage);
+    pivot.scale.setScalar(0.78);
+    return pivot;
+  });
+  let previousWidth = 0;
+  const height = (f: number) => 5.74 + 3.46 * f - 3 * f * (1 - f);
+  return {
+    lift,
+    move(width: number, time: number, wind: number) {
+      if (!lift.visible) return;
+      if (width !== previousWidth) {
+        wire.geometry.dispose();
+        wire.geometry = new T.BufferGeometry().setFromPoints(
+          Array.from({ length: 51 }, (_, i) => {
+            const f = i / 50;
+            return new T.Vector3(f * width, height(f), 0);
+          }),
+        );
+        previousWidth = width;
+      }
+      cars.forEach((car, i) => {
+        const f = ((time * 0.054 + i * 0.5 + 0.14) % 1) * 1.12 - 0.06;
+        car.position.set(f * width, height(f), 0);
+        car.rotation.z = 0.057 * Math.sin(time * 2.7 + i) + wind * 0.021;
+      });
+    },
+  };
+}

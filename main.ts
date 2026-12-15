@@ -5,6 +5,7 @@ import {
   stopAt,
   readStars,
   chapterAt,
+  breeze,
   chapterSize,
   chapters,
 } from "./routes";
@@ -22,6 +23,7 @@ import {
   snowbank,
   resident,
   marketTree,
+  gondolaLift,
 } from "./models";
 const $ = (id: string) => document.getElementById(id)!;
 const renderer = new T.WebGLRenderer({ canvas: $("world"), antialias: true });
@@ -38,6 +40,7 @@ const magicLight = new T.PointLight(0x66edff, 0, 7);
 scene.add(deliveryLight, magicLight);
 const hero = sleigh(scene);
 const spruce = marketTree(scene);
+const cable = gondolaLift(scene);
 const library = new T.Group();
 const templates = Array.from({ length: 4 }, (_, i) => ({
   house: house(library, i),
@@ -155,7 +158,7 @@ function resize() {
 function refreshSky() {
   skyLevel = level;
   if (scene.background instanceof T.Texture) scene.background.dispose();
-  const tex = new T.CanvasTexture(backdrop(level, chapterAt(level) === 1));
+  const tex = new T.CanvasTexture(backdrop(level, chapterAt(level)));
   tex.colorSpace = T.SRGBColorSpace;
   scene.background = tex;
 }
@@ -291,7 +294,10 @@ function showMap(chapter = chapterAt(Math.max(0, level))) {
   const info = document.createElement("p");
   info.textContent =
     first > 0 && !stars[first - 1]
-      ? "Ukończ poprzednią krainę, by odblokować ten rozdział. W Polsce czekają wysokie kamienice i niskie dachy rynku."
+      ? "Ukończ poprzednią krainę, by odblokować ten rozdział. " +
+        (chapter === 1
+          ? "W Polsce czekają wysokie kamienice i niskie dachy rynku."
+          : "W Alpach uważaj na gwałtowne podmuchy.")
       : "Ukończ trasę, by odblokować kolejną. Zachowaj trzy serca i traf idealnie w co najmniej połowę zielonych kominów, by zdobyć trzy gwiazdki.";
   list.append(info);
 }
@@ -318,7 +324,7 @@ function finish() {
     bell(1175, 0.85, 0.05);
     document.querySelector("h2")!.textContent =
       (level + 1) % chapterSize === 0
-        ? chapters[chapterAt(level)] + " ukończona!"
+        ? "Ukończono • " + chapters[chapterAt(level)]
         : "Trasa ukończona!";
     $("resume").textContent =
       level === routes.length - 1
@@ -422,6 +428,7 @@ function reset(home = false) {
   const route = currentRoute();
   passed = deliveries = perfectCount = bestCombo = throws = manualHits = 0;
   const city = chapterAt(level) === 1;
+  cable.lift.visible = chapterAt(level) === 2;
   spruce.visible = city;
   spruce.position.set(5.4, -1.268, -3.3);
 
@@ -600,6 +607,20 @@ function placeDailyBonus() {
   bonusObj.visible = !!item;
   if (item) bonusObj.position.set(A + item.distance - dist, item.height, 0);
 }
+function catchRadius(good: boolean) {
+  return timer > 0 && bonus === "Magnes" && good ? 1.85 : 0.7;
+}
+// Both gift and chimney scroll by dx. Predict in the chimney's frame of reference.
+function canStillLand(chimney: T.Vector3, good: boolean, dx: number) {
+  return packs.some((p) => {
+    if (!p.o.visible || p.o.position.y < chimney.y) return false;
+    const remaining =
+      (p.vy + Math.sqrt(p.vy * p.vy + 36 * (p.o.position.y - chimney.y))) / 18;
+    const landing =
+      p.o.position.x + p.v * remaining + 0.5 * p.ax * remaining * remaining;
+    return Math.abs(landing - (chimney.x + dx)) < catchRadius(good);
+  });
+}
 function update(dt: number) {
   if (t > next) {
     next = t + 0.37;
@@ -629,7 +650,7 @@ function update(dt: number) {
   }
   dist += dx;
   wind = route
-    ? Math.round(route.wind * Math.sin(dist * 0.066))
+    ? breeze(level, dist, route.wind)
     : dist < 35 || flight === "cozy"
       ? 0
       : Math.round(3 * Math.sin(dist * 0.066));
@@ -679,6 +700,7 @@ function update(dt: number) {
     a.x -= dx;
     h.flash = Math.max(0, h.flash - dt);
 
+    if (!h.done && a.x < A - 1.65 && canStillLand(a, h.good, dx)) continue;
     if (route && a.x < A - 1.65) passed = Math.max(passed, h.index + 1);
     if (!h.done && a.x < A - 1.65) {
       h.done = true;
@@ -725,13 +747,13 @@ function update(dt: number) {
       p.o.rotation.z += dt * 5;
       for (const h of houses) {
         if (!h.o.visible) continue;
-        const { x, y } = h.o.position,
-          err = Math.abs(x - a.x);
-        if (
-          old >= y &&
-          a.y <= y &&
-          err < (timer > 0 && bonus == "Magnes" && h.good ? 1.85 : 0.7)
-        ) {
+        const { x, y } = h.o.position;
+        if (old < y || a.y > y) continue;
+        const overshoot = ((a.y - y) / (old - a.y)) * dt;
+        const err = Math.abs(
+          a.x + p.v * overshoot + 0.5 * p.ax * overshoot * overshoot - x,
+        );
+        if (err < catchRadius(h.good)) {
           p.o.visible = false;
           if (!h.done) {
             if (h.good) manualHits++;
@@ -816,6 +838,7 @@ function draw(dt: number) {
   );
 
   const power = Math.min(1, magicTime * 2, (7 - magicTime) * 4);
+  cable.move(W, t, wind);
   // Keep the guided flight inside the seven-second effect, even at low speed.
   const target =
     magicTime > 0 &&
@@ -985,7 +1008,7 @@ function draw(dt: number) {
     const error = Math.abs(
       A + speed * 0.84 * flight + (wind * flight * flight) / 2 - x,
     );
-    if (error < 0.7) {
+    if (error < catchRadius(h.good)) {
       glow(x, sy(y), 1.25, h.good ? "#74ffae" : "#ff203c");
       g.strokeStyle = h.good ? "#8effc5" : "#ff5463";
       g.lineWidth = 0.07;

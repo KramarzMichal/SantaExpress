@@ -1,5 +1,5 @@
 // Letters encode chimney heights. Uppercase marks a delivery.
-export const chapters = ["Laponia", "Polska"];
+export const chapters = ["Laponia", "Polska", "Alpy"];
 export const chapterSize = 10;
 export const chapterAt = (index: number) => Math.floor(index / chapterSize);
 export const routes = [
@@ -48,7 +48,46 @@ export const routes = [
     speed: 6.4,
     wind: 3,
   },
+  { name: "Dolina Świerków", street: "AbDCAcbADbAC", speed: 5.35, wind: 3.2 },
+  { name: "Kolejka linowa", street: "BCdADbCcDAaBD", speed: 5.5, wind: 3.4 },
+  { name: "Halny", street: "DCAbaCdBABcaBD", speed: 5.65, wind: 3.6 },
+  { name: "Górska chata", street: "aCDBaACdbBCbDCA", speed: 5.75, wind: 3.8 },
+  { name: "Lodowe iglice", street: "CbADcDdBAcBDcadAB", speed: 5.85, wind: 4 },
+  { name: "Podmuchy", street: "AcBDaBCdcBDaBCdDAB", speed: 6.1, wind: 4.2 },
+  {
+    name: "Nad lodowcem",
+    street: "BcDaBAdCDcBAbDBdaDC",
+    speed: 6.25,
+    wind: 4.4,
+  },
+  {
+    name: "Szlak kozic",
+    street: "DCabACdBbCDBcdBAcADC",
+    speed: 6.4,
+    wind: 4.6,
+  },
+  {
+    name: "Śnieżna grań",
+    street: "BaCDcdACdBBacDACdcDAB",
+    speed: 6.5,
+    wind: 4.8,
+  },
+  {
+    name: "Na szczycie",
+    street: "DCAcBAdDcBCdaDBCbcDaBCaA",
+    speed: 6.6,
+    wind: 5,
+  },
 ];
+export function breeze(index: number, distance: number, strength: number) {
+  if (chapterAt(index) === 2) {
+    return Math.round(
+      strength *
+        (0.78 * Math.sin(distance * 0.165) + 0.22 * Math.sin(distance * 0.4)),
+    );
+  }
+  return Math.round(strength * Math.sin(distance * 0.066));
+}
 export const heights = [4.7, 3.8, 4.35, 5.25, 6.12, 3.06];
 export function stopAt(street: string, index: number) {
   const letter = street[index];

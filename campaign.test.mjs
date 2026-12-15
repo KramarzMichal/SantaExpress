@@ -5,6 +5,7 @@ import {
   rating,
   chapters,
   chapterAt,
+  breeze,
   chapterSize,
 } from "./routes.ts";
 import { playScenario } from "./play-scenario.mjs";
@@ -45,10 +46,11 @@ await playScenario(async ({ page, advance, click, snap, errors }) => {
         x =
           target -
           speed * 0.84 * flight -
-          0.5 * Math.round(wind * Math.sin(x * 0.066)) * flight * flight;
+          0.5 * breeze(i, x, wind) * flight * flight;
       await to(Math.round((x / speed) * 1000));
       await page.keyboard.press("Space");
       if (i === chapterSize && j === 0) await snap("rynek");
+      if (i === 2 * chapterSize && j === 0) await snap("alps");
       if (i === 0 && j === 0) {
         await to(elapsed + 875);
         await snap("first-delivery");
@@ -59,7 +61,7 @@ await playScenario(async ({ page, advance, click, snap, errors }) => {
     assert.equal(
       await page.textContent("h2"),
       (i + 1) % chapterSize === 0
-        ? chapters[chapterAt(i)] + " ukończona!"
+        ? "Ukończono • " + chapters[chapterAt(i)]
         : "Trasa ukończona!",
     );
     assert.equal(await page.textContent(".stars"), "★★★");

@@ -4,14 +4,18 @@ const palettes = [
   ["#041b37", "#074a72", "#188895", "#88e6cf", "#337a99"],
   ["#100f42", "#36257c", "#7056bb", "#eab4fc", "#53598d"],
 ];
-export function backdrop(level = -1, city = false) {
+export function backdrop(level = -1, chapter = -1) {
+  const city = chapter === 1,
+    alpine = chapter === 2;
   const c = document.createElement("canvas"),
     g = c.getContext("2d")!;
   const H = (c.height = 1200),
     W = (c.width = Math.round((H * innerWidth) / innerHeight));
-  const phase = city
-    ? [1, 3, 0, 1, 3][level % 5]
-    : ([0, 1, 1, 2, 0, 3, 1, 2, 3, 2][level] ?? 0);
+  const phase = alpine
+    ? [2, 0, 3, 1][level % 4]
+    : city
+      ? [1, 3, 0, 1, 3][level % 5]
+      : ([0, 1, 1, 2, 0, 3, 1, 2, 3, 2][level] ?? 0);
   let seed = 812 + level + 1;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   let bg = g.createLinearGradient(0, 0, 0, H);
@@ -168,35 +172,70 @@ export function backdrop(level = -1, city = false) {
   }
   for (let j = 0; j < 3; j++) {
     for (let x = -280; x < W + 260; x += 160 + rand() * 224) {
-      const y = 482 + j * 110 + rand() * 176,
+      const y = (alpine ? 296 : 482) + j * 110 + rand() * 176,
         h = H - y;
       function poly(col: string, ...pts: number[]) {
         g.beginPath();
         g.moveTo(x, y);
+        const scale = alpine ? 0.61 : 1;
         for (let i = 0; i < pts.length; i += 2)
-          g.lineTo(x + pts[i], y + pts[i + 1]);
+          g.lineTo(x + pts[i] * scale, y + pts[i + 1]);
         g.fillStyle = col;
         g.fill();
       }
       poly(["#527abe", "#375797", "#213c79"][j], -h * 1.25, h, h * 1.34, h);
       poly(["#689cd6", "#476fb1", "#2c4e8a"][j], -h * 1.25, h, -0.16 * h, h);
-      poly(
-        ["#9ecef0", "#709bd7", "#4972a7"][j],
-        -135,
-        108,
-        -56,
-        64,
-        -36,
-        83,
-        -8,
-        40,
-        47,
-        63,
-        38,
-        38,
-        110,
-        82,
-      );
+      if (alpine) {
+        poly(
+          ["#bde6ff", "#8fbeed", "#658dc3"][j],
+          -297,
+          238,
+          -153,
+          148,
+          -111,
+          208,
+          -37,
+          128,
+          -23,
+          239,
+          57,
+          99,
+          156,
+          182,
+          115,
+          127,
+          290,
+          217,
+        );
+        poly(
+          ["#f1ffff", "#c9e6ff", "#8dafe3"][j],
+          -297,
+          238,
+          -153,
+          148,
+          -111,
+          208,
+          -37,
+          128,
+        );
+      } else
+        poly(
+          ["#9ecef0", "#709bd7", "#4972a7"][j],
+          -135,
+          108,
+          -56,
+          64,
+          -36,
+          83,
+          -8,
+          40,
+          47,
+          63,
+          38,
+          38,
+          110,
+          82,
+        );
     }
   }
   for (let l = 0; l < 3; l++)
