@@ -22,18 +22,23 @@ function part(
   d: number,
   r: number,
 ) {
-  const small = r === -1 && Math.max(w, h, d) < 0.4;
-  const key = r > 0 ? [w, h, d, r].join() : small ? "bead" : String(r);
+  const diameter = Math.max(w, h, d);
+  const segments =
+    diameter < 0.2 ? 6 : diameter < 0.4 ? 8 : diameter < 0.68 ? 10 : 16;
+  const key =
+    r > 0 ? [w, h, d, r].join() : r === -1 ? "ball" + segments : String(r);
   if (!shapes.has(key))
     shapes.set(
       key,
       r > 0
-        ? new RoundedBoxGeometry(w, h, d, 2, r)
+        ? new RoundedBoxGeometry(w, h, d, r <= 0.12 ? 1 : 2, r)
         : r === 0
           ? new T.BoxGeometry()
           : r == -1
-            ? new T.SphereGeometry(0.5, small ? 8 : 16, small ? 6 : 12)
-            : new T.ConeGeometry(0.5, 1, 10),
+            ? new T.SphereGeometry(0.5, segments, Math.floor(segments * 0.75))
+            : r === -3
+              ? new T.SphereGeometry(0.5, 8, 5)
+              : new T.ConeGeometry(0.5, 1, 10),
     );
   const o = new T.Mesh(shapes.get(key)!, c[0] == "!" ? bright : lit);
   o.userData.color = c.replace("!", "");
@@ -502,8 +507,10 @@ export function pine(p: Parent) {
 
     part(o, snow, 0, 1.38 + i * 0.84, 0, w * 0.84, 1.76, w * 0.84, -2);
     for (let j = 0; j < 10; j++) {
-      const a = (j * Math.PI) / 5 + i * 1.5,
-        b = group(o, 0, i * 0.84, 0);
+      const a = (j * Math.PI) / 5 + i * 1.5;
+      // Trees never rotate. Far-side boughs behind the trunk cannot be seen.
+      if (Math.sin(a) > 0.72) continue;
+      const b = group(o, 0, i * 0.84, 0);
       b.rotation.y = a;
       for (const [color, y, r] of [
         ["#14536a", 0.51, 0.23],
@@ -518,7 +525,7 @@ export function pine(p: Parent) {
           w * 0.32,
           w * 0.56,
           w * r,
-          -1,
+          -3,
         );
         branch.rotation.z = 0.87;
       }

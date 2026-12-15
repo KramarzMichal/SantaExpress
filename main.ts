@@ -1,4 +1,5 @@
 import { routes, heights, rating, stopAt, readStars } from "./routes";
+import { flights, dailyFlight, bestKey, bestFor, type Flight } from "./flights";
 import * as T from "three";
 import "./style.css";
 import { backdrop } from "./sky";
@@ -100,7 +101,9 @@ let W = 24,
   throwTime = 0;
 let touch = matchMedia("(pointer:coarse)").matches;
 const bonusObj = gift(scene, "#25def2");
+let redraw = true;
 function resize() {
+  redraw = true;
   const prev = A;
   const w = innerWidth,
     h = innerHeight,
@@ -110,7 +113,7 @@ function resize() {
   H = h / S;
   A = Math.min(W * 0.205, 5.2);
 
-  if (mode != "home" && mode != "help" && mode != "map") {
+  if (mode != "home" && mode != "help" && mode != "map" && mode != "choices") {
     for (const { o } of [...houses, ...packs]) o.position.x += A - prev;
     bonusObj.position.x += A - prev;
   } else houses.forEach((h, i) => (h.o.position.x = W * 0.127 + i * 6.65));
@@ -173,6 +176,43 @@ $("sound").onclick = () => {
 };
 
 const keys = new Set<string>();
+let flight: Flight = "endless";
+let daily = dailyFlight(),
+  dailyBonus = 0,
+  seconds = 90;
+const limit = 12;
+function currentRoute() {
+  return flight === "daily" ? daily : routes[level];
+}
+function chooseFlight() {
+  reset(true);
+  display("choices");
+  daily = dailyFlight();
+  document.querySelector("h2")!.textContent = "Tryby gry";
+  $("message").textContent = "Wybierz rodzaj lotu";
+  const choices = $("choices");
+  choices.replaceChildren();
+  for (const key of Object.keys(flights) as (keyof typeof flights)[]) {
+    const option = document.createElement("button"),
+      item = flights[key];
+    option.id = key;
+    const high = bestFor(key, daily.day);
+    option.innerHTML =
+      "<span>" +
+      item.icon +
+      " " +
+      item.name +
+      "</span><small>" +
+      item.detail +
+      "</small>" +
+      (high ? "<em>Rekord " + high + "</em>" : "");
+    option.onclick = () => {
+      flight = key;
+      start();
+    };
+    choices.append(option);
+  }
+}
 const stars = readStars();
 let passed = 0,
   deliveries = 0,
@@ -231,10 +271,12 @@ function finish() {
   } else {
     record = Math.max(score, record);
     try {
-      localStorage.santaRecord = record;
+      localStorage.setItem(bestKey(flight, daily.day), String(record));
     } catch {}
   }
   display("end");
+  if (flight !== "endless")
+    document.querySelector("h2")!.textContent = flights[flight].name;
   const success = award > 0;
   if (success) {
     bell(784, 0.7);
@@ -267,6 +309,7 @@ function finish() {
 
 function display(m: string) {
   mode = m;
+  redraw = true;
   keys.clear();
   for (const id of ["home", "guide", "help"]) $(id).hidden = m != "home";
   for (const id of ["hud", "pause"]) $(id).hidden = m != "play";
@@ -274,15 +317,19 @@ function display(m: string) {
   $("overlay").hidden = ["play", "home"].includes(m);
 
   $("menu").hidden = m == "help";
-  $("progress").hidden = m != "play" || level < 0;
+  $("progress").hidden = m != "play" || (level < 0 && flight === "endless");
   $("levels").hidden = m != "map";
-  $("resume").hidden = m == "map";
+  $("choices").hidden = m != "choices";
+  $("finish").hidden =
+    m !== "pause" || flight === "endless" || flight === "daily";
+  $("resume").hidden = m == "map" || m === "choices";
   $("map").hidden =
-    level < 0 ||
+    (level < 0 && !(flight !== "endless" && m === "end")) ||
     m == "map" ||
     m == "home" ||
     (m == "end" && level == routes.length - 1 && lives > 0);
 
+  $("map").textContent = flight === "endless" ? "Wybór poziomu" : "Inne tryby";
   document.querySelector("h2")!.textContent =
     m == "end" ? "Koniec trasy" : m == "help" ? "Jak grać?" : "Przerwa";
   $("message").innerHTML =
@@ -293,8 +340,10 @@ function display(m: string) {
           ? "▲ ▼ &nbsp; Wysokość lotu<br>Zrzuć &nbsp; Prezent"
           : "↑ ↓ lub W S &nbsp; Lot<br>Spacja lub kliknięcie &nbsp; Prezent<br>Esc &nbsp; Pauza") +
         "<br><br>" +
-        (level < 0 ? "Zbieraj błękitne paczki. " : "") +
-        "Pięć idealnych trafień uruchamia magię!";
+        (flight !== "endless"
+          ? flights[flight].detail
+          : (level < 0 ? "Zbieraj błękitne paczki. " : "") +
+            "Pięć idealnych trafień uruchamia magię!");
   $("resume").textContent =
     m == "end" ? "Jeszcze raz" : m == "help" ? "Graj" : "Wznów";
 }
@@ -321,9 +370,15 @@ function burst(x: number, y: number, s: string, c = "#ffe55e") {
     });
 }
 function reset(home = false) {
-  if (home) level = -1;
+  if (home) {
+    level = -1;
+    flight = "endless";
+  }
+  if (flight === "daily") daily = dailyFlight();
+  dailyBonus = 0;
+  seconds = 90;
   if (level !== skyLevel) refreshSky();
-  const route = routes[level];
+  const route = currentRoute();
   passed = deliveries = perfectCount = bestCombo = throws = manualHits = 0;
 
   dist =
@@ -363,10 +418,9 @@ function reset(home = false) {
   });
   packs.forEach((p) => (p.o.visible = false));
   bonusObj.position.set(30, 9, 0);
-  try {
-    record = Number(localStorage.santaRecord) || 0;
-  } catch {}
-  bonusObj.visible = !home && !route;
+  record = bestFor(flight, daily.day);
+  bonusObj.visible = !home && level < 0 && flight !== "precision";
+  if (flight === "daily") placeDailyBonus();
   display(home ? "home" : "play");
 }
 reset(true);
@@ -384,7 +438,10 @@ function start() {
   else reset();
 }
 $("start").onclick = $("resume").onclick = start;
-$("routes").onclick = $("map").onclick = showMap;
+$("routes").onclick = showMap;
+$("flights").onclick = chooseFlight;
+$("finish").onclick = finish;
+$("map").onclick = () => (flight === "endless" ? showMap() : chooseFlight());
 $("menu").onclick = () => reset(true);
 $("help").onclick = () => display("help");
 $("pause").onclick = () => display("pause");
@@ -392,7 +449,8 @@ window.onblur = () => {
   if (mode == "play") display("pause");
 };
 function drop() {
-  if (mode != "play" || cool > 0) return;
+  if (mode != "play" || cool > 0 || (flight === "precision" && throws >= limit))
+    return;
   const p = packs.find((p) => !p.o.visible);
   if (!p) return;
   throws++;
@@ -406,7 +464,7 @@ function drop() {
   bell(392, 0.18);
 }
 window.onkeydown = (e) => {
-  if (mode === "map") {
+  if (mode === "map" || mode === "choices") {
     if (e.code === "Escape") reset(true);
     return;
   }
@@ -445,6 +503,12 @@ for (const [id, key] of [
   $(id).onlostpointercapture = () => keys.delete(key);
 }
 function miss(x: number, y: number) {
+  if (flight === "cozy" || flight === "precision" || flight === "rush") {
+    combo = 0;
+    if (flight === "cozy") return;
+    burst(x, y, "Pudło", "#ffb5a2");
+    return;
+  }
   if (bonus == "Tarcza" && timer > 0) {
     timer = 0;
     burst(x, y, "Tarcza!");
@@ -472,13 +536,19 @@ function hit(h: (typeof houses)[number], err: number) {
     (perfect ? 200 : 100) *
     Math.min(5, 1 + Math.floor(combo / 4)) *
     (timer > 0 && bonus == "Punkty ×2" ? 2 : 1);
-  burst(x, y, perfect ? "Idealnie!" : "Brawo!");
+  if (perfect && flight === "rush") seconds += 1;
+  burst(x, y, perfect ? (flight === "rush" ? "+1 s" : "Idealnie!") : "Brawo!");
   bell(660 * 2 ** ((combo % 8) / 12));
   bell(990, 0.55, 0.04);
-  if (perfect && ++magic == 5) {
+  if (perfect && flight !== "precision" && ++magic == 5) {
     magic = 0;
     magicTime = 7;
   }
+}
+function placeDailyBonus() {
+  const item = daily.bonuses[dailyBonus];
+  bonusObj.visible = !!item;
+  if (item) bonusObj.position.set(A + item.distance - dist, item.height, 0);
 }
 function update(dt: number) {
   if (t > next) {
@@ -490,13 +560,23 @@ function update(dt: number) {
     bell(f, 1, 0.022);
     if (note % 4 == 1) bell(f / 4, 1.4, 0.035);
   }
-  const route = routes[level];
-  speed = route?.speed ?? Math.min(9, 4.6 + dist / 145);
+  const route = currentRoute();
+  if (flight === "rush") {
+    seconds -= dt;
+    if (seconds <= 0) return finish();
+  }
+  speed =
+    route?.speed ??
+    (flight === "cozy"
+      ? 3.35
+      : flight === "precision"
+        ? 5.1
+        : Math.min(9, 4.6 + dist / 145));
   const dx = speed * dt;
   dist += dx;
   wind = route
     ? Math.round(route.wind * Math.sin(dist * 0.066))
-    : dist < 35
+    : dist < 35 || flight === "cozy"
       ? 0
       : Math.round(3 * Math.sin(dist * 0.066));
   Y = T.MathUtils.clamp(
@@ -519,14 +599,25 @@ function update(dt: number) {
   const b = bonusObj.position;
   b.x -= dx;
   bonusObj.rotation.y = t * 3;
-  if (bonusObj.visible && (b.x < 0 || Math.hypot(b.x - A, b.y - Y) < 1.32)) {
-    if (b.x >= 0) {
-      bonus = ["Tarcza", "Punkty ×2", "Magnes"][Math.floor(random(0, 3))];
+  if (
+    bonusObj.visible &&
+    (b.x < A - 1.4 || Math.hypot(b.x - A, b.y - Y) < 1.32)
+  ) {
+    if (b.x >= A - 1.4) {
+      bonus =
+        flight === "daily"
+          ? daily.bonuses[dailyBonus].name
+          : ["Tarcza", "Punkty ×2", "Magnes"][
+              Math.floor(random(flight === "endless" ? 0 : 1, 3))
+            ];
       timer = 10;
       burst(A, Y, bonus);
       bell(1320);
     }
-    b.set(W + random(19, 31), random(7.5, 11), 0);
+    if (flight === "daily") {
+      dailyBonus++;
+      placeDailyBonus();
+    } else b.set(W + random(19, 31), random(7.5, 11), 0);
   }
   for (const h of houses) {
     if (!h.o.visible) continue;
@@ -537,8 +628,9 @@ function update(dt: number) {
     if (route && a.x < A - 1.65) passed = Math.max(passed, h.index + 1);
     if (!h.done && a.x < A - 1.65) {
       h.done = true;
-      if (h.good) miss(a.x, a.y);
-      else score += 25;
+      if (h.good) {
+        if (flight !== "precision") miss(a.x, a.y);
+      } else if (flight !== "precision" && flight !== "rush") score += 25;
     }
     if (mode != "play") return;
     if (!h.done && h.good && magicTime > 0 && a.x < A + 2) hit(h, 0.28);
@@ -567,18 +659,7 @@ function update(dt: number) {
     }
   }
 
-  if (route) {
-    $("progress").textContent =
-      level +
-      1 +
-      ". " +
-      route.name +
-      "   •   " +
-      passed +
-      " / " +
-      route.street.length;
-    if (passed === route.street.length) return finish();
-  }
+  if (route && passed === route.street.length) return finish();
   for (const p of packs)
     if (p.o.visible) {
       const a = p.o.position,
@@ -611,10 +692,49 @@ function update(dt: number) {
       }
       if (mode != "play") return;
     }
-  $("points").textContent =
-    "★ " + score + "   ×" + Math.min(5, 1 + Math.floor(combo / 4));
-  $("lives").textContent = "♥".repeat(lives);
-  $("wind").textContent = (wind < 0 ? "← " : "→ ") + Math.abs(wind) + " m/s";
+  if (
+    flight === "precision" &&
+    throws >= limit &&
+    !packs.some((p) => p.o.visible)
+  )
+    return finish();
+}
+
+function setLabel(id: string, text: string) {
+  const element = $(id);
+  if (element.textContent !== text) element.textContent = text;
+}
+function showStats() {
+  const route = currentRoute();
+  if (route) {
+    setLabel(
+      "progress",
+      (level >= 0 ? level + 1 + ". " : "") +
+        route.name +
+        "   •   " +
+        passed +
+        " / " +
+        route.street.length,
+    );
+  } else if (flight !== "endless") {
+    setLabel(
+      "progress",
+      flight === "rush"
+        ? "Czas • " + Math.ceil(seconds) + " s"
+        : flight === "precision"
+          ? "Prezenty • " + (limit - throws)
+          : "Spokojny lot",
+    );
+  }
+  setLabel(
+    "points",
+    "★ " + score + "   ×" + Math.min(5, 1 + Math.floor(combo / 4)),
+  );
+  setLabel(
+    "lives",
+    flight === "endless" || flight === "daily" ? "♥".repeat(lives) : "∞",
+  );
+  setLabel("wind", (wind < 0 ? "← " : "→ ") + Math.abs(wind) + " m/s");
 }
 
 const flakes = Array.from({ length: 220 }, () => [
@@ -623,7 +743,8 @@ const flakes = Array.from({ length: 220 }, () => [
   random(0.4, 2.1),
 ]);
 function draw(dt: number) {
-  const home = mode == "home" || mode == "help" || mode == "map";
+  const home =
+    mode == "home" || mode == "help" || mode == "map" || mode === "choices";
   const x =
       (home ? (W < 19 ? W * 0.34 : Math.min(3.35, W * 0.13)) : A) +
       (home ? 0.24 * Math.sin(t) : 0),
@@ -888,9 +1009,11 @@ function draw(dt: number) {
       innerWidth * (W >= 19 ? 0.708 : 0.52),
       W >= 19 ? Math.max(59, 1.52 * S) : Math.max(80, S),
       [
-        magicTime > 0
-          ? "✦ Magia " + Math.ceil(magicTime) + " s"
-          : "✦ " + magic + "/5",
+        flight === "precision"
+          ? "Trafienia " + manualHits
+          : magicTime > 0
+            ? "✦ Magia " + Math.ceil(magicTime) + " s"
+            : "✦ " + magic + "/5",
         timer > 0 ? bonus + " " + Math.ceil(timer) + " s" : "Seria " + combo,
       ].join("   •   "),
       "#fff2b0",
@@ -909,7 +1032,11 @@ function frame(now: number) {
       left -= 0.01;
     }
   }
-  draw(dt);
+  if (mode === "play") showStats();
+  if (dt > 0 || redraw) {
+    draw(dt);
+    redraw = false;
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

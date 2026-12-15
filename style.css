@@ -382,3 +382,86 @@ section * {
     font-size: min(2.4vh, 2.7vw);
   }
 }
+
+#routes,
+#flights {
+  display: inline-block;
+  padding: 0.49em 0.93em;
+  margin: 0.85em 0.12em 0;
+  font: 700 1em Fredoka;
+}
+#home {
+  width: max-content;
+  max-width: 98vw;
+}
+#start {
+  display: block;
+  margin: auto;
+}
+#choices {
+  display: grid;
+  gap: 0.59em;
+  margin: 0.8em 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#choices button {
+  background: linear-gradient(#14547d, #133661);
+  color: #fff;
+  border-radius: 1em;
+  display: flex;
+  margin: 0;
+  flex-direction: column;
+  gap: 0.47em;
+  padding: 0.82em;
+  align-items: start;
+  text-align: left;
+  border-color: #70a3ce;
+}
+#choices button:hover,
+#choices button:focus-visible {
+  background: linear-gradient(#136e89, #104469);
+  border-color: #83eee1;
+}
+#choices span {
+  font: 700 1em Fredoka;
+  color: #ffe77e;
+}
+#choices small {
+  font-size: 0.83em;
+  line-height: 1.35;
+}
+#choices em {
+  font-size: 0.8em;
+  font-style: normal;
+  color: #a6faff;
+}
+section:has(#choices:not([hidden])) {
+  width: min(94vw, 30em);
+}
+@media (max-height: 500px) {
+  #routes,
+  #flights {
+    font-size: 12px;
+    margin-top: 0.71em;
+  }
+  #choices {
+    gap: 0.43em;
+    margin: 0.5em 0;
+  }
+  #choices button {
+    padding: 0.51em;
+  }
+}
+@media (min-aspect-ratio: 3/4) and (max-aspect-ratio: 19/14) {
+  #home {
+    width: 98vw;
+  }
+  #start {
+    display: inline-block;
+  }
+  #routes,
+  #flights {
+    font-size: min(2.4vh, 2.7vw);
+    margin: 0.35em;
+  }
+}
