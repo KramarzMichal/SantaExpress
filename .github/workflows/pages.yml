@@ -23,7 +23,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run build
+      - name: Ensure Chrome is available for Playwright
+        run: google-chrome --version || npx playwright install --with-deps chrome
+      - name: Check types, build and test the game in Chrome
+        run: npm test
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

@@ -46,7 +46,11 @@ try {
   await step(1);
   await page.screenshot({ path: "portrait.png" });
   await page.setViewportSize({ width: 400, height: 225 });
-  await step(55);
+  // Fly above the random pickup so a shield cannot delay game over.
+  await page.keyboard.down("ArrowUp");
+  await step(6);
+  await page.keyboard.up("ArrowUp");
+  await step(49);
   assert.equal(await page.textContent("h2"), "Koniec trasy");
   await page.keyboard.press("Enter");
   await page.waitForTimeout(120);
