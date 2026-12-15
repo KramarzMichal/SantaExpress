@@ -379,19 +379,61 @@ function shopRoof(o: T.Group, n: number) {
     }
   }
 }
-export function house(p: Parent, n: number) {
+function townhouse(o: T.Group, n: number, wall: string) {
+  const ivory = "#ffe0a6";
+  const trim = ["#83324c", "#246879", "#b86031", "#524272"][n];
+  // Stepped gables and projecting mouldings facing the market square.
+  box(o, wall, 0, 0.4, 0, 4, 0.93, 3);
+  for (let i = 0; i < 3; i++) {
+    const w = 4 - i * (n % 2 ? 1.19 : 0.76);
+    const y = 0.86 + i * 0.36;
+    box(o, wall, 0, y, 0, w, 0.39, 3);
+    box(o, ivory, 0, y + 0.142, 1.563, w + 0.12, 0.14, 0.192);
+    box(o, snow, 0, y + 0.228, 0, w + 0.18, 0.135, 3.35, 0.06);
+  }
+  for (const s of [-1, 1]) {
+    const x = s * 1.336;
+    box(o, trim, x, 0.462, 1.523, 0.66, 0.823, 0.162, 0.061);
+    ball(o, trim, x, 0.829, 1.521, 0.674, 0.54, 0.173);
+    ball(o, "!#ffd577", x, 0.817, 1.61, 0.474, 0.405, 0.055);
+    box(o, "!#ffbb48", x, 0.481, 1.61, 0.46, 0.704, 0.062);
+    box(o, ivory, x, 0.518, 1.664, 0.055, 0.816, 0.046);
+    for (let i = 0; i < 8; i++)
+      box(o, ivory, s * 1.883, 0.73 - i * 0.39, 1.546, 0.243, 0.342, 0.167);
+    ball(o, gold, s * 0.611, 1.923, 1.398, 0.197);
+  }
+  box(o, trim, 0, -0.223, 1.615, 4, 0.184, 0.284);
+  box(o, ivory, 0, -0.35, 1.604, 4.14, 0.097, 0.319);
+  for (let i = 0; i < 17; i++) {
+    const x = (i - 8) * 0.224;
+    const y = -0.382 + 0.126 * Math.cos(x * 3.7);
+    ball(o, "#095a47", x, y, 1.78, 0.347, 0.213, 0.194);
+    ball(o, i % 3 ? "!#ffe896" : red, x, y - 0.029, 1.899, 0.115);
+  }
+  for (const s of [-1, 1]) {
+    box(o, ivory, s * 1.17, -1.827, 1.734, 1.399, 0.153, 0.553);
+    for (let j = -3; j <= 3; j++)
+      box(o, trim, s * 1.17 + j * 0.18, -1.647, 1.996, 0.044, 0.427, 0.051);
+    box(o, trim, s * 1.17, -1.438, 1.996, 1.258, 0.074, 0.073);
+  }
+}
+export function house(p: Parent, n: number, city = false) {
   const root = group(p),
     o = group(root, -0.79, -2.14, 0);
   o.rotation.y = -0.24;
-  const wall = ["#bb4740", "#277784", "#81487a", "#bf6b39"][n];
+  const wall = city
+    ? ["#cc5252", "#269785", "#dc8a47", "#8a6396"][n]
+    : ["#bb4740", "#277784", "#81487a", "#bf6b39"][n];
   box(o, wall, 0, -1.87, 0, 4, 4, 3);
-  for (let i = 0; i < 9; i++)
-    box(o, "#682e46", 0, -i * 0.45, 1.505, 3.98, 0.034, 0.04);
-  const shop = n % 2 === 1;
-  if (shop) shopRoof(o, n);
+  if (!city)
+    for (let i = 0; i < 9; i++)
+      box(o, "#682e46", 0, -i * 0.45, 1.505, 3.98, 0.034, 0.04);
+  const shop = city || n % 2 === 1;
+  if (city) townhouse(o, n, wall);
+  else if (shop) shopRoof(o, n);
   else box(o, wall, 0, -0.17, 0, 2.83, 2.83, 2.98).rotation.z = Math.PI / 4;
   for (const i of [-1, 1]) {
-    box(o, "#582940", i * 1.95, -1.7, 1.52, 0.18, 3.4, 0.17);
+    if (!city) box(o, "#582940", i * 1.95, -1.7, 1.52, 0.18, 3.4, 0.17);
     for (const z of [-1, 0, 1])
       box(o, "!#ffbb57", i * 2.01, -1.08, z, 0.06, 1.16, 0.52);
     if (shop) continue;
@@ -471,6 +513,38 @@ export function house(p: Parent, n: number) {
       }
   }
   box(o, "#15455a", 0, -2.05, 1.54, 0.93, 2.59, 0.18, 0.08);
+  if (city) {
+    for (let i = 0; i < 4; i++) {
+      box(
+        o,
+        "#79525a",
+        0,
+        -3.39 - i * 0.165,
+        1.66 + i * 0.145,
+        1.48 + i * 0.16,
+        0.205,
+        0.48,
+      );
+      box(
+        o,
+        snow,
+        0,
+        -3.29 - i * 0.165,
+        1.66 + i * 0.145,
+        1.53 + i * 0.16,
+        0.069,
+        0.51,
+        0.034,
+      );
+    }
+    for (const s of [-1, 1]) {
+      box(o, "#543551", s * 1.339, -2.841, 1.56, 0.884, 1.476, 0.171, 0.075);
+      box(o, "!#ffab3a", s * 1.339, -2.841, 1.659, 0.72, 1.273, 0.041);
+      box(o, cream, s * 1.339, -2.841, 1.72, 0.07, 1.31, 0.048);
+      box(o, cream, s * 1.339, -2.545, 1.72, 0.8, 0.07, 0.048);
+    }
+    ball(o, gold, 0.282, -2.594, 1.68, 0.112);
+  }
   for (let j = 0; j < 12; j++)
     ball(
       o,
@@ -645,4 +719,45 @@ export function snowbank(p: Parent) {
     );
   }
   return bake(o);
+}
+
+export function marketTree(p: Parent) {
+  const tree = group(p);
+  for (let k = 0; k < 5; k++) {
+    const height = 1.38 + k * 0.94,
+      width = 4.16 - 0.62 * k;
+    part(
+      tree,
+      k % 2 ? "#0c5d54" : "#0b7467",
+      0,
+      height,
+      0,
+      width,
+      2.77,
+      width,
+      -2,
+    );
+    part(tree, snow, 0, height + 0.5, 0, width * 0.7, 2.07, width * 0.7, -2);
+    for (let i = 0; i < 17; i++) {
+      const a = (i / 16) * Math.PI;
+      const b = group(tree, 0, height - 1.11 + 0.136 * Math.cos(a * 4), 0);
+      b.rotation.y = a - Math.PI / 2;
+      ball(
+        b,
+        ["!#ffe796", "!#ff5057", "!#72fff5", "!#ffad38"][(i + k) % 4],
+        0,
+        0,
+        width * 0.475,
+        0.162,
+      );
+      if (i % 3 === 0)
+        ball(b, i % 2 ? red : gold, 0, 0.24, width * 0.427, 0.29);
+    }
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = group(tree, 0, 6.543, 0);
+    a.rotation.z = i * Math.PI * 0.4;
+    part(a, "!#ffe579", 0, 0.212, 0, 0.409, 0.674, 0.32, -2);
+  }
+  return bake(tree);
 }

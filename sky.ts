@@ -4,12 +4,14 @@ const palettes = [
   ["#041b37", "#074a72", "#188895", "#88e6cf", "#337a99"],
   ["#100f42", "#36257c", "#7056bb", "#eab4fc", "#53598d"],
 ];
-export function backdrop(level = -1) {
+export function backdrop(level = -1, city = false) {
   const c = document.createElement("canvas"),
     g = c.getContext("2d")!;
   const H = (c.height = 1200),
     W = (c.width = Math.round((H * innerWidth) / innerHeight));
-  const phase = [0, 1, 1, 2, 0, 3, 1, 2, 3, 2][level] ?? 0;
+  const phase = city
+    ? [1, 3, 0, 1, 3][level % 5]
+    : ([0, 1, 1, 2, 0, 3, 1, 2, 3, 2][level] ?? 0);
   let seed = 812 + level + 1;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   let bg = g.createLinearGradient(0, 0, 0, H);
@@ -76,6 +78,93 @@ export function backdrop(level = -1) {
       rand() * R * 0.17,
       "#f3d9b346",
     );
+  }
+  if (city) {
+    for (let k = 0; k < 3; k++) {
+      const shade = ["#473c858f", "#34356cd9", "#182b56"][k];
+      for (let x = -90; x < W + 130; x += 91) {
+        const base = 671 + 109 * k + rand() * 124;
+        const peak = base - 34 - rand() * 49;
+        const flat = rand() < 0.42 ? 28 : 0;
+        g.fillStyle = shade;
+        g.fillRect(x, base, 93, H - base);
+        g.beginPath();
+        g.moveTo(x - 3, base);
+        g.lineTo(x + 45 - flat, peak);
+        g.lineTo(x + 45 + flat, peak);
+        g.lineTo(x + 96, base);
+        g.fill();
+        g.fillRect(x + 22, peak - 7, 13, base - peak + 8);
+        g.fillStyle = "#a5bbff70";
+        g.fillRect(x + 20, peak - 10, 17, 5);
+        g.fillRect(x - 2, base - 3, 95, 5);
+        for (let l = 0; l < 3; l++)
+          for (let r = 0; r < 5; r++) {
+            g.fillStyle = rand() < 0.52 ? "#fff1a0ad" : "#26275b99";
+            g.fillRect(x + 12 + l * 25, base + 12 + r * 30, 11, 18);
+          }
+      }
+      if (k === 1) {
+        const x = W * 0.666;
+        for (const s of [-1, 1]) {
+          const X = x + s * 48,
+            y = s === 1 ? 550 : 470;
+          g.fillStyle = "#30376e";
+          g.fillRect(X - 33, y + 90, 66, H - y);
+          g.beginPath();
+          g.moveTo(X - 44, y + 98);
+          g.lineTo(X - 15, y + 35);
+          g.lineTo(X, y - 78);
+          g.lineTo(X + 15, y + 35);
+          g.lineTo(X + 44, y + 98);
+          g.fill();
+          if (s === 1) {
+            dot(X, y + 43, 36, "#30376e");
+            dot(X, y + 40, 30, "#364e74");
+            g.fillStyle = "#818fc6";
+            g.fillRect(X - 30, y + 39, 60, 6);
+          } else {
+            for (let j = -1; j <= 1; j++) {
+              g.fillStyle = "#344575";
+              g.beginPath();
+              g.moveTo(X + j * 30 - 12, y + 94);
+              g.lineTo(X + j * 30, y + 9);
+              g.lineTo(X + j * 30 + 12, y + 94);
+              g.fill();
+              dot(X + j * 30, y + 9, 4, "#ffe99a");
+            }
+          }
+          for (let j = -1; j < 2; j++) {
+            g.fillStyle = "#ffcc74";
+            g.fillRect(X + j * 17 - 4, y + 125, 8, 47);
+            dot(X + j * 17, y + 125, 4, "#ffcc74");
+          }
+          for (const d of [94, 190]) {
+            g.fillStyle = "#879cce";
+            g.fillRect(X - 39, y + d, 78, 6);
+          }
+          dot(X, y - 78, 6, "#fff9b7");
+          if (s === 1) continue;
+          dot(X, y + 238, 30, "#97704d");
+          dot(X, y + 238, 25, "#ffe398");
+          for (let j = 0; j < 12; j++)
+            dot(
+              X + 21 * Math.cos((j * Math.PI) / 6),
+              y + 238 + 21 * Math.sin((j * Math.PI) / 6),
+              1.55,
+              "#562952",
+            );
+          g.strokeStyle = "#3a2a57";
+          g.lineWidth = 5;
+          g.beginPath();
+          g.moveTo(X - 13, y + 244);
+          g.lineTo(X, y + 238);
+          g.lineTo(X, y + 219);
+          g.stroke();
+        }
+      }
+    }
+    return c;
   }
   for (let j = 0; j < 3; j++) {
     for (let x = -280; x < W + 260; x += 160 + rand() * 224) {

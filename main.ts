@@ -1,4 +1,13 @@
-import { routes, heights, rating, stopAt, readStars } from "./routes";
+import {
+  routes,
+  heights,
+  rating,
+  stopAt,
+  readStars,
+  chapterAt,
+  chapterSize,
+  chapters,
+} from "./routes";
 import { flights, dailyFlight, bestKey, bestFor, type Flight } from "./flights";
 import * as T from "three";
 import "./style.css";
@@ -12,6 +21,7 @@ import {
   snowman,
   snowbank,
   resident,
+  marketTree,
 } from "./models";
 const $ = (id: string) => document.getElementById(id)!;
 const renderer = new T.WebGLRenderer({ canvas: $("world"), antialias: true });
@@ -27,9 +37,11 @@ const deliveryLight = new T.PointLight(0xffaa43, 0, 5);
 const magicLight = new T.PointLight(0x66edff, 0, 7);
 scene.add(deliveryLight, magicLight);
 const hero = sleigh(scene);
+const spruce = marketTree(scene);
 const library = new T.Group();
 const templates = Array.from({ length: 4 }, (_, i) => ({
   house: house(library, i),
+  market: house(library, i, true),
   child: resident(library, i),
 }));
 const drift = snowbank(library),
@@ -37,7 +49,10 @@ const drift = snowbank(library),
   frosty = snowman(library);
 const houses = Array.from({ length: 10 }, (_, i) => {
   const template = templates[i % 4];
-  const o = template.house.clone();
+  const o = new T.Group();
+  const cottage = template.house.clone(),
+    market = template.market.clone();
+  o.add(cottage, market);
   const child = template.child.clone();
   child.position.set(-1.22, -2.16, 1.94);
   child.rotation.y = -0.24;
@@ -50,6 +65,8 @@ const houses = Array.from({ length: 10 }, (_, i) => {
   o.add(street);
   return {
     o,
+    cottage,
+    market,
     child,
     index: i,
     street,
@@ -138,7 +155,7 @@ function resize() {
 function refreshSky() {
   skyLevel = level;
   if (scene.background instanceof T.Texture) scene.background.dispose();
-  const tex = new T.CanvasTexture(backdrop(level));
+  const tex = new T.CanvasTexture(backdrop(level, chapterAt(level) === 1));
   tex.colorSpace = T.SRGBColorSpace;
   scene.background = tex;
 }
@@ -223,19 +240,35 @@ let passed = 0,
 function starRow(n: number) {
   return "★".repeat(n) + "☆".repeat(3 - n);
 }
-function showMap() {
+function showMap(chapter = chapterAt(Math.max(0, level))) {
   reset(true);
   display("map");
-  document.querySelector("h2")!.textContent = "Laponia";
+  const first = chapter * chapterSize;
+  const heading = document.querySelector("h2")!;
+  heading.textContent = chapters[chapter];
+  for (const direction of [-1, 1]) {
+    const arrow = document.createElement("button");
+    arrow.className = "chapter";
+    arrow.disabled = !chapters[chapter + direction];
+    arrow.textContent = direction < 0 ? "‹" : "›";
+    arrow.setAttribute(
+      "aria-label",
+      direction < 0 ? "Poprzednia kraina" : "Następna kraina",
+    );
+    arrow.onclick = () => showMap(chapter + direction);
+    if (direction < 0) heading.prepend(arrow);
+    else heading.append(arrow);
+  }
   $("message").textContent =
     "Wybierz poziom   •   " +
-    stars.reduce((a, b) => a + b, 0) +
+    stars.slice(first, first + chapterSize).reduce((a, b) => a + b, 0) +
     " / " +
-    routes.length * 3 +
+    chapterSize * 3 +
     " ★";
   const list = $("levels");
   list.replaceChildren();
   routes.forEach((route, i) => {
+    if (chapterAt(i) !== chapter) return;
     const button = document.createElement("button");
     button.disabled = i > 0 && !stars[i - 1];
     button.title = route.name;
@@ -257,7 +290,9 @@ function showMap() {
   });
   const info = document.createElement("p");
   info.textContent =
-    "Ukończ trasę, by odblokować kolejną. Zachowaj trzy serca i traf idealnie w co najmniej połowę zielonych kominów, by zdobyć trzy gwiazdki.";
+    first > 0 && !stars[first - 1]
+      ? "Ukończ poprzednią krainę, by odblokować ten rozdział. W Polsce czekają wysokie kamienice i niskie dachy rynku."
+      : "Ukończ trasę, by odblokować kolejną. Zachowaj trzy serca i traf idealnie w co najmniej połowę zielonych kominów, by zdobyć trzy gwiazdki.";
   list.append(info);
 }
 function finish() {
@@ -266,7 +301,7 @@ function finish() {
   if (route) {
     stars[level] = Math.max(award, stars[level]);
     try {
-      localStorage.setItem("santa.lapland", JSON.stringify(stars));
+      localStorage.setItem("santa.stars", JSON.stringify(stars));
     } catch {}
   } else {
     record = Math.max(score, record);
@@ -282,9 +317,15 @@ function finish() {
     bell(784, 0.7);
     bell(1175, 0.85, 0.05);
     document.querySelector("h2")!.textContent =
-      level === routes.length - 1 ? "Laponia ukończona!" : "Trasa ukończona!";
+      (level + 1) % chapterSize === 0
+        ? chapters[chapterAt(level)] + " ukończona!"
+        : "Trasa ukończona!";
     $("resume").textContent =
-      level === routes.length - 1 ? "Do mapy" : "Dalej ▶";
+      level === routes.length - 1
+        ? "Do mapy"
+        : (level + 1) % chapterSize === 0
+          ? chapters[chapterAt(level + 1)] + " ▶"
+          : "Dalej ▶";
   }
   const accuracy = throws ? Math.round((100 * manualHits) / throws) + "%" : "—";
   $("message").innerHTML =
@@ -380,6 +421,9 @@ function reset(home = false) {
   if (level !== skyLevel) refreshSky();
   const route = currentRoute();
   passed = deliveries = perfectCount = bestCombo = throws = manualHits = 0;
+  const city = chapterAt(level) === 1;
+  spruce.visible = city;
+  spruce.position.set(5.4, -1.268, -3.3);
 
   dist =
     combo =
@@ -398,6 +442,8 @@ function reset(home = false) {
   bonus = "";
   sparks.length = labels.length = 0;
   houses.forEach((h, i) => {
+    h.market.visible = city;
+    h.cottage.visible = !city;
     h.index = i;
     h.done = false;
 
@@ -413,6 +459,7 @@ function reset(home = false) {
     );
   });
   trees.forEach((o, i) => {
+    o.visible = !city || i % 4 === 1;
     o.position.set(i * 3 - 3, -1, i % 2 ? -4 : -2);
     o.scale.setScalar(i % 2 ? random(1.05, 1.66) : random(0.45, 0.82));
   });
@@ -438,7 +485,10 @@ function start() {
   else reset();
 }
 $("start").onclick = $("resume").onclick = start;
-$("routes").onclick = showMap;
+$("routes").onclick = () => {
+  const next = stars.findIndex((n) => !n);
+  showMap(chapterAt(next < 0 ? routes.length - 1 : next));
+};
 $("flights").onclick = chooseFlight;
 $("finish").onclick = finish;
 $("map").onclick = () => (flight === "endless" ? showMap() : chooseFlight());
@@ -573,6 +623,10 @@ function update(dt: number) {
         ? 5.1
         : Math.min(9, 4.6 + dist / 145));
   const dx = speed * dt;
+  if (spruce.visible) {
+    spruce.position.x -= dx * 0.51;
+    if (spruce.position.x < -2.5) spruce.position.x = W + 5;
+  }
   dist += dx;
   wind = route
     ? Math.round(route.wind * Math.sin(dist * 0.066))
@@ -585,7 +639,7 @@ function update(dt: number) {
         6 *
         (Number(keys.has("KeyW") || keys.has("ArrowUp")) -
           Number(keys.has("KeyS") || keys.has("ArrowDown"))),
-    7.25,
+    chapterAt(level) === 1 ? 8.44 : 7.25,
     Math.min(12.5, H - 3.12),
   );
   cool -= dt;
@@ -849,6 +903,13 @@ function draw(dt: number) {
     g.fillStyle = "#fff6bb";
     g.fill();
   }
+  if (spruce.visible)
+    glow(
+      spruce.position.x,
+      sy(spruce.position.y + 6.54) - 0.647,
+      1.08 + 0.22 * Math.sin(t * 5),
+      "#ffe45f",
+    );
   if (power) {
     if (enchantedPack.visible) {
       const { x, y } = enchantedPack.position;
@@ -962,7 +1023,7 @@ function draw(dt: number) {
     for (let f = 0.04; f < 1.2; f += 0.077) {
       const u = A + speed * 0.84 * f + 0.5 * wind * f * f,
         v = Y - 0.68 - 9 * f * f;
-      if (v < 3.6) break;
+      if (v < (chapterAt(level) === 1 ? 2.98 : 3.6)) break;
       disc(u, sy(v), 0.064, "#fffcdddf");
     }
     const b = bonusObj.position;
