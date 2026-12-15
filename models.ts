@@ -121,7 +121,6 @@ const red = "#ee1435",
   gold = "#ffb329",
   dark = "#331936",
   skin = "#ffad7b",
-  fur = "#bc5926",
   cream = "#ffdb94";
 export function gift(p: Parent, c = red) {
   const o = group(p);
@@ -208,12 +207,74 @@ export function sleigh(p: Parent) {
   ball(arm, white, 0.52, -0.22, 0, 0.29, 0.42, 0.4);
   ball(arm, "#137762", 0.72, -0.21, 0, 0.4);
   bake(arm);
-  const deer = group(root, 3.54, 0.08, 0);
+
+  const rear = reindeer(root, false),
+    leader = reindeer(root, true);
+  const reinMaterial = new T.LineBasicMaterial({ color: gold });
+  const cords = [-0.36, 0.36].map((z) => {
+    const geometry = new T.BufferGeometry();
+    const vertices = new T.BufferAttribute(new Float32Array(33 * 3), 3);
+    geometry.setAttribute("position", vertices);
+    const line = new T.Line(geometry, reinMaterial);
+    line.frustumCulled = false;
+    root.add(line);
+    return { vertices, z };
+  });
+  const nose = new T.Vector3();
+
+  return {
+    root,
+    nose,
+    animate(t: number, k: number) {
+      sled.rotation.z = 0.035 * Math.sin(t * 3) + k * 0.055;
+      head.rotation.x = 0.07 * Math.cos(t * 4);
+      pom.position.y = 0.36 + 0.1 * Math.sin(t * 6);
+      arm.rotation.z = k + 0.12 * Math.sin(t * 4);
+
+      rear.stride(t * 7 + 1.6);
+      leader.stride(t * 7);
+      leader.face.localToWorld(nose.copy(leader.tip));
+      const pull = 1.04 + sled.rotation.z * 1.31;
+      for (const { vertices, z } of cords) {
+        for (let i = 0; i <= 32; i++) {
+          const first = i <= 16;
+          const f = first ? i / 16 : (i - 16) / 16;
+          const start = first ? pull : rear.deer.position.y + 0.55;
+          const end = first
+            ? rear.deer.position.y + 0.55
+            : leader.deer.position.y + 0.58;
+          vertices.setXYZ(
+            i,
+            first ? 1.31 + 2.34 * f : 3.65 + 3 * f,
+            start +
+              (end - start) * f -
+              (first ? 0.34 : 0.24) * Math.sin(f * Math.PI),
+            z + (first ? 0.18 * f : 0.18 - 0.42 * f),
+          );
+        }
+        vertices.needsUpdate = true;
+      }
+    },
+  };
+}
+
+function reindeer(root: T.Group, lead: boolean) {
+  const fur = lead ? "#bd5823" : "#8e4230";
+  const deer = group(root, lead ? 6.08 : 3.08, 0, lead ? -0.24 : 0.18);
   ball(deer, fur, 0, 0.28, 0, 1.65, 0.94, 0.87);
   ball(deer, cream, 0.14, 0.12, 0, 1.32, 0.66, 0.82);
   ball(deer, cream, -0.81, 0.55, 0, 0.49, 0.28, 0.29).rotation.z = -0.66;
   rod(deer, fur, 0.4, 0.32, 0, 0.87, 1.15, 0.68);
-  ball(deer, red, 0.68, 0.78, 0, 0.85, 0.25, 0.87).rotation.z = -0.51;
+  ball(
+    deer,
+    lead ? red : "#0f9981",
+    0.68,
+    0.78,
+    0,
+    0.85,
+    0.25,
+    0.87,
+  ).rotation.z = -0.51;
   ball(deer, gold, 0.91, 0.59, 0.35, 0.23);
   box(deer, "#682939", -0.23, 0.32, 0, 0.18, 0.97, 0.9, 0.085);
   bake(deer);
@@ -221,7 +282,7 @@ export function sleigh(p: Parent) {
   face.rotation.y = -0.32;
   ball(face, fur, 0, 0, 0, 1.14, 1.06, 0.97);
   ball(face, cream, 0.41, -0.17, 0, 0.93, 0.6, 0.83);
-  ball(face, "!#ff2135", 0.81, -0.055, 0, 0.39);
+  const nose = ball(face, lead ? "!#ff2135" : dark, 0.81, -0.055, 0, 0.39);
   ball(face, "!#ffd8bd", 0.934, 0.037, 0.113, 0.09);
   for (const i of [-1, 1]) {
     const z = i * 0.37;
@@ -234,6 +295,7 @@ export function sleigh(p: Parent) {
     rod(face, "#753522", -0.4, 0.75, z, -0.81, 0.92, 0.13);
     rod(face, "#753522", -0.46, 0.96, z, -0.22, 1.32, 0.127);
   }
+  const tip = nose.position.clone();
   bake(face);
   const legs: T.Group[] = [];
   for (const i of [-1, 1])
@@ -245,49 +307,23 @@ export function sleigh(p: Parent) {
       bake(leg);
       legs.push(leg);
     }
-  const cords = [-0.32, 0.32].map((z) => {
-    const line = new T.Line(
-      new T.BufferGeometry(),
-      new T.LineBasicMaterial({ color: gold }),
-    );
-    root.add(line);
-    line.frustumCulled = false;
-    return { line, z };
-  });
+
+  deer.scale.setScalar(lead ? 0.88 : 0.81);
   return {
-    root,
-    animate(t: number, k: number) {
-      sled.rotation.z = 0.035 * Math.sin(t * 3) + k * 0.055;
-      head.rotation.x = 0.07 * Math.cos(t * 4);
-      pom.position.y = 0.36 + 0.1 * Math.sin(t * 6);
-      arm.rotation.z = k + 0.12 * Math.sin(t * 4);
-      deer.position.y = 0.14 + 0.16 * Math.sin(t * 7);
-      face.rotation.z = 0.09 * Math.sin(t * 7 + 0.9);
-      legs.forEach(
-        (l, i) =>
-          (l.rotation.z =
-            0.72 * Math.sin(t * 7 + i * 2.35) + (i < 2 ? -0.32 : 0.32)),
-      );
-      for (const { line, z } of cords) {
-        const a = [];
-        for (let i = 0; i <= 16; i++) {
-          const f = i / 16;
-          a.push(
-            new T.Vector3(
-              1.31 + 2.86 * f,
-              1.04 +
-                f * (deer.position.y - 0.28) -
-                0.37 * Math.sin(f * Math.PI),
-              z,
-            ),
-          );
-        }
-        line.geometry.setFromPoints(a);
-      }
+    deer,
+    face,
+    tip,
+    stride(phase: number) {
+      deer.position.y = (lead ? 0.58 : 0.1) + 0.16 * Math.sin(phase);
+      deer.rotation.z = 0.055 * Math.cos(phase);
+      face.rotation.z = 0.09 * Math.sin(phase + 0.9);
+      legs.forEach((leg, i) => {
+        leg.rotation.z =
+          0.72 * Math.sin(phase + i * 2.35) + (i < 2 ? -0.32 : 0.32);
+      });
     },
   };
 }
-
 const snow = "#daefff";
 export function house(p: Parent, n: number) {
   const root = group(p),

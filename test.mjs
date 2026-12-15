@@ -56,6 +56,27 @@ try {
   await page.waitForTimeout(120);
   await step(1);
   assert.equal(await page.textContent("#lives"), "♥♥♥");
+  // Replay the first five green chimneys on the fixed opening stretch.
+  let elapsed = 80;
+  const advanceTo = async (ms) => {
+    await page.evaluate((delta) => {
+      window.step(Math.floor(delta / 80));
+      if (delta % 80) window.step(1, delta % 80);
+    }, ms - elapsed);
+    elapsed = ms;
+  };
+  for (const ms of [1200, 4000, 5460, 8010, 9460]) {
+    await advanceTo(ms);
+    await page.keyboard.press("Space");
+  }
+  // The next green chimney must score without input, even with a pickup active.
+  const score = async () =>
+    Number((await page.textContent("#points")).split(" ")[1]);
+  await advanceTo(12000);
+  const before = await score();
+  await advanceTo(12800);
+  assert.ok((await score()) >= before + 200, "Magic delivery did not score");
+  assert.equal(await page.textContent("#lives"), "♥♥♥");
   assert.deepEqual(errors, []);
   console.log("OK");
 } finally {
