@@ -155,6 +155,24 @@ i {
   background: #ef254f;
   width: 4em;
 }
+#controls #boost {
+  background: #11617a;
+  color: #ffdd68;
+}
+#controls #boost[aria-pressed="true"] {
+  background: #ae5115;
+  border-color: #ffe478;
+  box-shadow: 0 0 0.7em #ffd96188;
+}
+@media (orientation: landscape) and (max-width: 760px) {
+  #controls button {
+    font-size: clamp(16px, 3vw, 20px);
+  }
+  #progress {
+    left: 58%;
+    font-size: 11px;
+  }
+}
 #overlay {
   background: #05163780;
   display: grid;

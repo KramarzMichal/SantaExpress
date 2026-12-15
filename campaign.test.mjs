@@ -19,7 +19,13 @@ await playScenario(async ({ page, advance, click, snap, errors }) => {
   await click(".chapter:first-child");
   await snap("lapland");
   await click("#levels button");
-  await advance(10000);
+  await page.keyboard.down("Shift");
+  await advance(1800);
+  assert.match(await page.textContent("#progress"), /1 \/ 6/);
+  await page.keyboard.up("Shift");
+  await advance(1200);
+  assert.equal(await page.getAttribute("#boost", "aria-pressed"), "false");
+  await advance(7000);
   assert.equal(await page.textContent("h2"), "Koniec trasy");
   await click("#map");
   assert.equal(await page.locator("#levels button:enabled").count(), 1);

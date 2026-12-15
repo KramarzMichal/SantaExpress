@@ -107,6 +107,8 @@ let W = 24,
   t = 0,
   dist = 0,
   speed = 5,
+  boost = 0,
+  pitch = 0,
   wind = 0,
   driftX = 0,
   combo = 0,
@@ -384,8 +386,8 @@ function display(m: string) {
       ? ""
       : "Dostarczaj prezenty do kominów z zieloną gwiazdką. Omijaj czerwone krzyżyki.<br><br>" +
         (touch
-          ? "▲ ▼ &nbsp; Wysokość lotu<br>Zrzuć &nbsp; Prezent"
-          : "↑ ↓ lub W S &nbsp; Lot<br>Spacja lub kliknięcie &nbsp; Prezent<br>Esc &nbsp; Pauza") +
+          ? "▲ ▼ &nbsp; Wysokość lotu<br>» &nbsp; Przytrzymaj, żeby przyspieszyć<br>Zrzuć &nbsp; Prezent"
+          : "↑ ↓ lub W S &nbsp; Lot<br>Shift &nbsp; Przyspieszenie<br>Spacja lub kliknięcie &nbsp; Prezent<br>Esc &nbsp; Pauza") +
         "<br><br>" +
         (flight !== "endless"
           ? flights[flight].detail
@@ -433,6 +435,8 @@ function reset(home = false) {
   spruce.position.set(5.4, -1.268, -3.3);
 
   dist =
+    boost =
+    pitch =
     combo =
     score =
     cool =
@@ -552,6 +556,7 @@ $("drop").onpointerdown = drop;
 for (const [id, key] of [
   ["up", "KeyW"],
   ["down", "KeyS"],
+  ["boost", "ShiftLeft"],
 ]) {
   $(id).onpointerdown = (e) => {
     $(id).setPointerCapture(e.pointerId);
@@ -636,13 +641,17 @@ function update(dt: number) {
     seconds -= dt;
     if (seconds <= 0) return finish();
   }
+  const accelerating = keys.has("ShiftLeft") || keys.has("ShiftRight");
+  boost = T.MathUtils.damp(boost, accelerating ? 1 : 0, 5, dt);
+  if (boost < 0.001) boost = 0;
   speed =
-    route?.speed ??
-    (flight === "cozy"
-      ? 3.35
-      : flight === "precision"
-        ? 5.1
-        : Math.min(9, 4.6 + dist / 145));
+    (route?.speed ??
+      (flight === "cozy"
+        ? 3.35
+        : flight === "precision"
+          ? 5.1
+          : Math.min(9, 4.6 + dist / 145))) *
+    (1 + 0.36 * boost);
   const dx = speed * dt;
   if (spruce.visible) {
     spruce.position.x -= dx * 0.51;
@@ -654,6 +663,7 @@ function update(dt: number) {
     : dist < 35 || flight === "cozy"
       ? 0
       : Math.round(3 * Math.sin(dist * 0.066));
+  const previousY = Y;
   Y = T.MathUtils.clamp(
     Y +
       dt *
@@ -663,6 +673,7 @@ function update(dt: number) {
     chapterAt(level) === 1 ? 8.44 : 7.25,
     Math.min(12.5, H - 3.12),
   );
+  pitch = T.MathUtils.damp(pitch, Math.sign(Y - previousY) * 0.096, 8, dt);
   cool -= dt;
   timer -= dt;
   magicTime = Math.max(0, magicTime - dt);
@@ -811,6 +822,7 @@ function showStats() {
     flight === "endless" || flight === "daily" ? "♥".repeat(lives) : "∞",
   );
   setLabel("wind", (wind < 0 ? "← " : "→ ") + Math.abs(wind) + " m/s");
+  $("boost").setAttribute("aria-pressed", String(boost > 0.1));
 }
 
 const flakes = Array.from({ length: 220 }, () => [
@@ -829,6 +841,7 @@ function draw(dt: number) {
         0.22 * Math.sin(t * 2)
       : Y;
   hero.root.position.set(x, y, 0);
+  hero.root.rotation.z = pitch;
   hero.root.scale.setScalar(Math.min(1, W / (home && W >= 19 ? 26 : 20)));
   hero.animate(
     t,
@@ -950,6 +963,23 @@ function draw(dt: number) {
       glow(u, v, 0.45 * scale, j % 2 ? "#249cff" : "#2af6c5");
       if (j % 3 === 0)
         sparkle(u, v + 0.32 * Math.sin(j * 23 + t * 5), 0.14 * scale);
+    }
+    g.restore();
+  }
+  if (boost > 0) {
+    g.save();
+    g.globalAlpha = boost * 0.83;
+    g.lineCap = "round";
+    g.strokeStyle = "#fff6ac";
+    g.lineWidth = 0.043;
+    for (let i = 0; i < 14; i++) {
+      const f = (t * 2.7 + i * 0.37) % 1;
+      const u = x - scale * (1.28 + f * 4);
+      const v = sy(y) + scale * (0.48 + 0.38 * Math.sin(i * 37) + pitch * 1.3);
+      g.beginPath();
+      g.moveTo(u, v);
+      g.lineTo(u - 0.82 * scale * boost, v);
+      g.stroke();
     }
     g.restore();
   }
