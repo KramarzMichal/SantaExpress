@@ -1,14 +1,19 @@
-export function backdrop() {
+const palettes = [
+  ["#09133e", "#193575", "#326cc2", "#91d7ef", "#5472af"],
+  ["#211346", "#583989", "#b56392", "#ffcb98", "#7353aa"],
+  ["#041b37", "#074a72", "#188895", "#88e6cf", "#337a99"],
+  ["#100f42", "#36257c", "#7056bb", "#eab4fc", "#53598d"],
+];
+export function backdrop(level = -1) {
   const c = document.createElement("canvas"),
     g = c.getContext("2d")!;
   const H = (c.height = 1200),
     W = (c.width = Math.round((H * innerWidth) / innerHeight));
-  let seed = 812;
+  const phase = [0, 1, 1, 2, 0, 3, 1, 2, 3, 2][level] ?? 0;
+  let seed = 812 + level + 1;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   let bg = g.createLinearGradient(0, 0, 0, H);
-  ["#09133e", "#193575", "#326cc2", "#91d7ef", "#5472af"].forEach((col, i) =>
-    bg.addColorStop(i / 4, col),
-  );
+  palettes[phase].forEach((col, i) => bg.addColorStop(i / 4, col));
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
   function dot(x: number, y: number, r: number, color: string) {
@@ -26,7 +31,10 @@ export function backdrop() {
       a.addColorStop(
         0.85,
         "rgba(63,255,213," +
-          (0.105 + 0.07 * Math.sin(x * 0.019) + rand() * 0.04) +
+          (0.105 +
+            (level >= 8 ? 0.17 : 0) +
+            0.07 * Math.sin(x * 0.019) +
+            rand() * 0.04) +
           ")",
       );
       a.addColorStop(1, "#52ffed00");
@@ -49,7 +57,7 @@ export function backdrop() {
       g.fill();
     }
   }
-  const x = W * 0.83,
+  const x = W * (level < 0 ? 0.83 : 0.74 + 0.11 * Math.cos(level * 2)),
     y = 268,
     R = Math.min(106, 0.098 * W);
   const halo = g.createRadialGradient(x, y, R * 0.8, x, y, 390);

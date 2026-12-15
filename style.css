@@ -256,3 +256,107 @@ section button {
     font-size: 1.22em;
   }
 }
+
+#routes {
+  display: block;
+  margin: 1em auto 0;
+  background: linear-gradient(#20789a, #114871);
+  border-color: #83eee1;
+  color: white;
+  font: 700 1.15em Fredoka;
+  padding: 0.51em 1.35em;
+}
+#routes::first-letter,
+.stars,
+#levels small {
+  color: #ffdc54;
+}
+#levels {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.5em;
+  margin-top: 1em;
+}
+#levels button {
+  font: 700 1.36em Fredoka;
+  padding: 0.3em 0.03em;
+  border-radius: 0.64em;
+  margin: 0;
+  background: linear-gradient(#20789a, #114871);
+  border-color: #83eee1;
+}
+#levels button:disabled {
+  background: #142e57;
+  border-color: #38537a;
+  color: #88a0c1;
+  cursor: default;
+  transform: none;
+}
+#levels small {
+  font-size: 0.55em;
+  display: block;
+  margin-top: 0.21em;
+}
+#levels p {
+  grid-column: 1/-1;
+  font-size: 0.86em;
+  margin: 0.48em 0.2em 0;
+  line-height: 1.42;
+}
+#progress {
+  position: fixed;
+  top: 3vh;
+  left: 52%;
+  transform: translateX(-50%);
+  padding: 0.4em 1em;
+  border: 1px solid #6bddcf99;
+  background: #0b214bd9;
+  border-radius: 2em;
+  font-family: Fredoka;
+  white-space: nowrap;
+}
+.stars {
+  font: 700 2.4em Fredoka;
+}
+#map {
+  font-size: 0.91em;
+}
+section {
+  overflow: auto;
+  max-height: 96dvh;
+  touch-action: pan-y;
+}
+section * {
+  touch-action: pan-y;
+}
+@media (max-width: 760px) {
+  #progress {
+    left: 50%;
+    top: auto;
+    bottom: 2.5%;
+    font-size: 12px;
+  }
+}
+@media (max-height: 500px) {
+  #routes {
+    font-size: 0.95em;
+    margin-top: 0.75em;
+  }
+  #levels {
+    gap: 0.3em;
+    margin-top: 0.6em;
+  }
+  section {
+    padding: 0.75em;
+  }
+  section button {
+    margin-top: 0.65em;
+  }
+}
+@media (max-aspect-ratio: 19/14) and (min-aspect-ratio: 3/4) {
+  #routes {
+    display: inline-block;
+    margin: 0.4em 0.4em;
+    font-size: min(2.4vh, 2.7vw);
+  }
+}

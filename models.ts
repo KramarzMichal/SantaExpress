@@ -22,7 +22,8 @@ function part(
   d: number,
   r: number,
 ) {
-  const key = r > 0 ? [w, h, d, r].join() : String(r);
+  const small = r === -1 && Math.max(w, h, d) < 0.4;
+  const key = r > 0 ? [w, h, d, r].join() : small ? "bead" : String(r);
   if (!shapes.has(key))
     shapes.set(
       key,
@@ -31,7 +32,7 @@ function part(
         : r === 0
           ? new T.BoxGeometry()
           : r == -1
-            ? new T.SphereGeometry(0.5, 16, 12)
+            ? new T.SphereGeometry(0.5, small ? 8 : 16, small ? 6 : 12)
             : new T.ConeGeometry(0.5, 1, 10),
     );
   const o = new T.Mesh(shapes.get(key)!, c[0] == "!" ? bright : lit);
@@ -98,9 +99,11 @@ function bake(p: T.Group) {
     const parts: T.BufferGeometry[] = [];
     p.traverse((o) => {
       if (o instanceof T.Mesh && o.material === m) {
-        const g = o.geometry.index
-          ? o.geometry.toNonIndexed()
-          : o.geometry.clone();
+        const g = o.geometry.clone();
+        if (!g.index)
+          g.setIndex(
+            Array.from({ length: g.attributes.position.count }, (_, i) => i),
+          );
         g.applyMatrix4(inv.clone().multiply(o.matrixWorld));
         g.deleteAttribute("uv");
         const a = new Float32Array(g.attributes.position.count * 3),
@@ -325,6 +328,52 @@ function reindeer(root: T.Group, lead: boolean) {
   };
 }
 const snow = "#daefff";
+function shopRoof(o: T.Group, n: number) {
+  const trim = n === 1 ? "#13425a" : "#a24938";
+  box(o, n === 1 ? "#277784" : "#cb8249", 0, 0.43, 0, 4, 0.99, 3);
+  box(o, trim, 0, 0.91, 0, 4.36, 0.18, 3.54, 0.072);
+  box(o, snow, 0, 1.08, 0, 4.48, 0.29, 3.62, 0.142);
+  for (let i = -6; i <= 6; i++) {
+    const u = i * 0.31;
+    ball(o, snow, u, 1.012, 1.764, 0.42, 0.27 + 0.09 * Math.sin(i), 0.282);
+    if (n === 1) {
+      // Scalloped candy-striped canvas over the shop windows.
+      const cloth = i % 2 ? white : red;
+      box(o, cloth, u, -0.25, 1.859, 0.312, 0.126, 0.805).rotation.x = 0.424;
+      ball(o, cloth, u, -0.445, 2.185, 0.324, 0.331, 0.122);
+    } else {
+      ball(
+        o,
+        "#147355",
+        u,
+        -0.117 - 0.232 * Math.cos(i * 0.72),
+        1.753,
+        0.476,
+        0.306,
+        0.295,
+      );
+      ball(
+        o,
+        i % 2 ? red : "!#ffe181",
+        u,
+        -0.137 - 0.232 * Math.cos(i * 0.72),
+        1.901,
+        0.149,
+      );
+    }
+  }
+  for (const s of [-1, 1]) {
+    if (n === 1) {
+      box(o, trim, s * 1.41, 0.4, 1.52, 0.605, 0.765, 0.172, 0.07);
+      box(o, "!#ffd881", s * 1.41, 0.4, 1.63, 0.465, 0.585, 0.075);
+      box(o, trim, s * 1.41, 0.4, 1.69, 0.062, 0.61, 0.038);
+    } else {
+      box(o, trim, s * 1.733, 0.574, 0, 0.55, 1.926, 3.284, 0.06);
+      box(o, snow, s * 1.733, 1.541, 0, 0.714, 0.234, 3.416, 0.116);
+      ball(o, gold, s * 1.733, 1.761, 1.176, 0.274);
+    }
+  }
+}
 export function house(p: Parent, n: number) {
   const root = group(p),
     o = group(root, -0.79, -2.14, 0);
@@ -333,9 +382,14 @@ export function house(p: Parent, n: number) {
   box(o, wall, 0, -1.87, 0, 4, 4, 3);
   for (let i = 0; i < 9; i++)
     box(o, "#682e46", 0, -i * 0.45, 1.505, 3.98, 0.034, 0.04);
-  box(o, wall, 0, -0.17, 0, 2.83, 2.83, 2.98).rotation.z = Math.PI / 4;
+  const shop = n % 2 === 1;
+  if (shop) shopRoof(o, n);
+  else box(o, wall, 0, -0.17, 0, 2.83, 2.83, 2.98).rotation.z = Math.PI / 4;
   for (const i of [-1, 1]) {
     box(o, "#582940", i * 1.95, -1.7, 1.52, 0.18, 3.4, 0.17);
+    for (const z of [-1, 0, 1])
+      box(o, "!#ffbb57", i * 2.01, -1.08, z, 0.06, 1.16, 0.52);
+    if (shop) continue;
     const roof = group(o, 1.1 * i, 0.72, 0);
     roof.rotation.z = (-i * Math.PI) / 4;
     box(roof, "#512942", 0, 0, 0, 3.32, 0.37, 3.77, 0.08);
@@ -361,18 +415,55 @@ export function house(p: Parent, n: number) {
         0.115,
       );
     }
-    for (const z of [-1, 0, 1])
-      box(o, "!#ffbb57", i * 2.01, -1.08, z, 0.06, 1.16, 0.52);
+    if (n === 2) {
+      rod(o, cream, i * 0.55, -0.33, 1.6, i * 1.388, 0.402, 0.131);
+      for (let j = 0; j < 4; j++)
+        ball(
+          o,
+          "!#fff69c",
+          i * 0.95,
+          0.395,
+          1.699,
+          0.075,
+          0.53,
+          0.08,
+        ).rotation.z = (j * Math.PI) / 4;
+    }
   }
   for (const x of [-1.17, 0, 1.17]) {
     const y = x ? -1.17 : 0.44,
-      w = x ? 0.94 : 0.75;
+      w = x ? 0.94 : 0.86;
     box(o, "#532741", x, y, 1.53, w + 0.25, w + 0.36, 0.18, 0.08);
     box(o, "!#ffab3a", x, y, 1.64, w, w + 0.14, 0.06);
     box(o, "!#ffea94", x, y + 0.12, 1.68, w - 0.14, w - 0.18, 0.05);
     box(o, "#9b4628", x, y, 1.73, 0.085, w + 0.17, 0.07);
     box(o, "#9b4628", x, y, 1.73, w, 0.08, 0.07);
     box(o, snow, x, y - w * 0.5 - 0.14, 1.7, w + 0.28, 0.17, 0.38, 0.08);
+    if (x && !shop)
+      for (const s of [-1, 1]) {
+        box(
+          o,
+          n === 2 ? "#efb664" : "#197866",
+          x + s * 0.655,
+          y,
+          1.619,
+          0.2,
+          1.108,
+          0.103,
+          0.038,
+        );
+        for (let k = -2; k <= 2; k++)
+          box(
+            o,
+            n === 2 ? "#ab6734" : "#11554c",
+            x + s * 0.655,
+            y + 0.17 * k,
+            1.675,
+            0.178,
+            0.044,
+            0.035,
+          );
+      }
   }
   box(o, "#15455a", 0, -2.05, 1.54, 0.93, 2.59, 0.18, 0.08);
   for (let j = 0; j < 12; j++)
@@ -400,6 +491,7 @@ export function house(p: Parent, n: number) {
   box(root, "#632d41", 0, -0.24, 0, 1.39, 0.31, 1.37, 0.07);
   box(root, snow, 0, -0.08, 0, 1.47, 0.22, 1.45, 0.105);
   box(root, "#241636", 0, 0.041, 0, 1.08, 0.015, 1.05);
+  box(root, snow, 0, 0.053, 0.577, 1.33, 0.115, 0.203, 0.055);
   return bake(root);
 }
 export function pine(p: Parent) {
@@ -440,6 +532,110 @@ export function pine(p: Parent) {
           0.097,
         );
     }
+  }
+  return bake(o);
+}
+
+// Bake each rigid part separately so copies share geometry but wave independently.
+export function resident(p: Parent, variant: number) {
+  const child = group(p);
+  const coat = ["#108d84", "#fc4b4d", "#5351ba", "#2494cf"][variant];
+  const complexion = [skin, "#ad5d39", "#ffbe8e", "#d48759"][variant];
+  const hair = ["#552338", "#351d31", "#b54723", "#412039"][variant];
+  ball(child, coat, 0, 0.135, 0, 0.49, 0.33, 0.31);
+  ball(child, hair, 0, 0.51, 0, 0.63, 0.63, 0.38);
+  ball(child, complexion, 0, 0.46, 0.08, 0.56, 0.52, 0.33);
+  for (const s of [-1, 1]) {
+    ball(child, dark, s * 0.113, 0.47, 0.242, 0.051, 0.08, 0.04);
+    ball(child, "#ff7862", s * 0.168, 0.385, 0.21, 0.08, 0.052, 0.04);
+    ball(child, hair, s * 0.175, 0.68, 0.18, 0.3, 0.14, 0.12).rotation.z =
+      -s * 0.51;
+  }
+  ball(child, dark, 0, 0.356, 0.24, 0.084, 0.052, 0.04);
+  ball(child, coat, -0.026, 0.755, 0.035, 0.68, 0.36, 0.48);
+  ball(child, white, 0, 0.69, 0.07, 0.718, 0.114, 0.48);
+  ball(child, gold, -0.15, 0.924, 0.05, 0.164);
+  bake(child);
+  const arm = group(child, 0.19, 0.16, 0.17);
+  rod(arm, coat, 0, 0, 0, 0.15, 0.23, 0.143);
+  ball(arm, red, 0.16, 0.26, 0, 0.17, 0.22, 0.144);
+  arm.name = "mitten";
+  bake(arm);
+  return child;
+}
+
+export function snowman(p: Parent) {
+  const o = group(p);
+  ball(o, snow, 0, 0.5, 0, 1.21, 1.25, 1.18);
+  ball(o, white, 0, 1.3, 0, 0.96, 0.89, 0.92);
+  for (const s of [-1, 1]) {
+    ball(o, dark, 0.17 * s, 1.38, 0.422, 0.091);
+    for (let i = 1; i <= 2; i++)
+      ball(o, dark, 0.09 * i * s, 1.16 + 0.025 * i * i, 0.425, 0.046);
+  }
+  ball(o, dark, 0, 1.16, 0.44, 0.046);
+  part(o, "#ff6721", 0.132, 1.284, 0.51, 0.17, 0.46, 0.17, -2).rotation.z =
+    -1.52;
+  for (let i = 0; i < 3; i++) ball(o, dark, 0, 0.73 - i * 0.21, 0.585, 0.105);
+  ball(o, red, 0, 1, 0, 1.016, 0.246, 1.034);
+  box(o, red, -0.265, 0.75, 0.486, 0.22, 0.59, 0.133, 0.05).rotation.z = -0.31;
+  box(o, gold, -0.327, 0.57, 0.554, 0.207, 0.048, 0.03).rotation.z = -0.31;
+  const hat = group(o, -0.035, 1.671, 0);
+  hat.rotation.z = 0.125;
+  ball(hat, "#192244", 0, 0, 0, 1.07, 0.145, 1.024);
+  box(hat, "#1b2b4a", 0, 0.224, 0, 0.69, 0.504, 0.68, 0.113);
+  box(hat, "#198576", 0, 0.136, 0, 0.712, 0.137, 0.702, 0.065);
+  ball(hat, snow, -0.04, 0.46, 0.015, 0.71, 0.166, 0.68);
+  ball(hat, red, 0.206, 0.15, 0.36, 0.134);
+  rod(o, "#682b1c", -0.39, 0.76, 0, -0.741, 0.62, 0.096);
+  ball(o, red, -0.761, 0.624, 0, 0.247, 0.302, 0.227);
+  bake(o);
+  const arm = group(o, 0.41, 0.741, 0);
+  arm.name = "mitten";
+  rod(arm, "#682b1c", 0, 0, 0, 0.418, 0.42, 0.094);
+  ball(arm, red, 0.437, 0.48, 0.008, 0.279, 0.343, 0.221);
+  ball(arm, red, 0.321, 0.442, 0.071, 0.156, 0.168, 0.143);
+  bake(arm);
+  return o;
+}
+
+export function lamp(p: Parent) {
+  const o = group(p),
+    metal = "#19304b";
+  box(o, metal, 0, 1, 0, 0.145, 2, 0.145);
+  box(o, metal, 0, 0.246, 0, 0.32, 0.5, 0.32, 0.054);
+  for (const y of [0.5, 1.51, 1.875])
+    box(o, gold, 0, y, 0, 0.218, 0.088, 0.218);
+  box(o, metal, 0, 1.988, 0, 0.64, 0.118, 0.64, 0.049);
+  box(o, "!#ffbe4f", 0, 2.32, 0, 0.498, 0.606, 0.498);
+  box(o, "!#fffad1", 0, 2.35, 0.258, 0.412, 0.466, 0.025);
+  for (const i of [-1, 1]) {
+    box(o, metal, 0.258 * i, 2.32, 0.259, 0.062, 0.64, 0.067);
+    ball(o, red, 0.154 * i, 1.619, 0.114, 0.369, 0.23, 0.144).rotation.z =
+      0.39 * i;
+    box(o, red, 0.127 * i, 1.444, 0.117, 0.127, 0.361, 0.081).rotation.z =
+      0.392 * i;
+  }
+  ball(o, gold, 0, 1.63, 0.213, 0.147);
+  box(o, metal, 0, 2.667, 0, 0.778, 0.149, 0.778, 0.053);
+  part(o, snow, 0, 2.851, 0, 1.03, 0.403, 1.03, -2);
+  ball(o, gold, 0, 3.051, 0, 0.151);
+  return bake(o);
+}
+
+export function snowbank(p: Parent) {
+  const o = group(p);
+  for (let i = 0; i < 5; i++) {
+    ball(
+      o,
+      i % 2 ? snow : "#bbd8fb",
+      i * 1.72 - 3.45,
+      -0.18,
+      0.05 * i,
+      3.4,
+      0.74 + 0.21 * Math.cos(i * 2),
+      1.81,
+    );
   }
   return bake(o);
 }

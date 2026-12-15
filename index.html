@@ -14,6 +14,7 @@
     <div id="home">
       <h1>Santa<br /><span>Express</span></h1>
       <button class="cta" id="start">▶ &nbsp;Graj</button>
+      <button id="routes">✦ &nbsp; Kampania</button>
     </div>
     <div id="guide"><b>★</b> Traf w komin <i></i><b>×</b> Omiń dom</div>
     <div id="hud" hidden>
@@ -21,6 +22,7 @@
       <div id="lives"></div>
       <div id="wind"></div>
     </div>
+    <div id="progress" hidden></div>
     <div id="controls" hidden>
       <button id="up">▲</button><button id="down">▼</button
       ><button id="drop">Zrzuć</button>
@@ -29,8 +31,10 @@
       <section>
         <h2></h2>
         <div id="message"></div>
-        <button class="cta" id="resume"></button
-        ><button id="menu">Menu główne</button>
+        <div id="levels" hidden></div>
+        <button class="cta" id="resume"></button>
+        <button id="map" hidden>Wybór poziomu</button>
+        <button id="menu">Menu główne</button>
       </section>
     </div>
     <script type="module" src="/main.ts"></script>

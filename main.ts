@@ -1,7 +1,17 @@
+import { routes, heights, rating, stopAt, readStars } from "./routes";
 import * as T from "three";
 import "./style.css";
 import { backdrop } from "./sky";
-import { house, gift, pine, sleigh } from "./models";
+import {
+  house,
+  gift,
+  pine,
+  sleigh,
+  lamp,
+  snowman,
+  snowbank,
+  resident,
+} from "./models";
 const $ = (id: string) => document.getElementById(id)!;
 const renderer = new T.WebGLRenderer({ canvas: $("world"), antialias: true });
 const scene = new T.Scene(),
@@ -15,14 +25,41 @@ scene.add(sun, rim, new T.HemisphereLight(0xd0eaff, 0xffb7da, 1.66));
 const deliveryLight = new T.PointLight(0xffaa43, 0, 5);
 const magicLight = new T.PointLight(0x66edff, 0, 7);
 scene.add(deliveryLight, magicLight);
-const hero = sleigh(scene),
-  templates = Array.from({ length: 4 }, (_, i) => house(new T.Group(), i)),
-  houses = Array.from({ length: 10 }, (_, i) => ({
-    o: templates[i % 4].clone(),
+const hero = sleigh(scene);
+const library = new T.Group();
+const templates = Array.from({ length: 4 }, (_, i) => ({
+  house: house(library, i),
+  child: resident(library, i),
+}));
+const drift = snowbank(library),
+  streetLamp = lamp(library),
+  frosty = snowman(library);
+const houses = Array.from({ length: 10 }, (_, i) => {
+  const template = templates[i % 4];
+  const o = template.house.clone();
+  const child = template.child.clone();
+  child.position.set(-1.22, -2.16, 1.94);
+  child.rotation.y = -0.24;
+  o.add(child);
+  const street = drift.clone();
+  const hasLamp = i % 2 === 1;
+  const decoration = (hasLamp ? streetLamp : frosty).clone();
+  decoration.position.set(2.36, 0.117, 0);
+  street.add(decoration);
+  o.add(street);
+  return {
+    o,
+    child,
+    index: i,
+    street,
+    hasLamp,
+    childArm: child.getObjectByName("mitten")!,
+    snowArm: decoration.getObjectByName("mitten"),
     good: true,
     done: false,
     flash: 0,
-  }));
+  };
+});
 const enchantedPack = gift(scene, "#ffc132");
 scene.add(...houses.map((h) => h.o));
 const tree = pine(scene),
@@ -38,6 +75,8 @@ const packs = Array.from({ length: 9 }, (_, i) => ({
   vy: 0,
   ax: 0,
 }));
+let level = -1,
+  skyLevel = -1;
 let W = 24,
   H = 14,
   S = 1,
@@ -48,6 +87,7 @@ let W = 24,
   dist = 0,
   speed = 5,
   wind = 0,
+  driftX = 0,
   combo = 0,
   lives = 3,
   score = 0,
@@ -90,8 +130,12 @@ function resize() {
   cam.position.set(0, H / 2 + 6, 30);
   cam.rotation.x = -Math.atan(0.2);
   cam.updateProjectionMatrix();
+  refreshSky();
+}
+function refreshSky() {
+  skyLevel = level;
   if (scene.background instanceof T.Texture) scene.background.dispose();
-  const tex = new T.CanvasTexture(backdrop());
+  const tex = new T.CanvasTexture(backdrop(level));
   tex.colorSpace = T.SRGBColorSpace;
   scene.background = tex;
 }
@@ -127,7 +171,100 @@ $("sound").onclick = () => {
   soundIcon();
   bell(784);
 };
+
 const keys = new Set<string>();
+const stars = readStars();
+let passed = 0,
+  deliveries = 0,
+  perfectCount = 0,
+  bestCombo = 0,
+  throws = 0,
+  manualHits = 0;
+function starRow(n: number) {
+  return "★".repeat(n) + "☆".repeat(3 - n);
+}
+function showMap() {
+  reset(true);
+  display("map");
+  document.querySelector("h2")!.textContent = "Laponia";
+  $("message").textContent =
+    "Wybierz poziom   •   " +
+    stars.reduce((a, b) => a + b, 0) +
+    " / " +
+    routes.length * 3 +
+    " ★";
+  const list = $("levels");
+  list.replaceChildren();
+  routes.forEach((route, i) => {
+    const button = document.createElement("button");
+    button.disabled = i > 0 && !stars[i - 1];
+    button.title = route.name;
+    button.setAttribute(
+      "aria-label",
+      i + 1 + ". " + route.name + " • " + stars[i] + " / 3",
+    );
+    button.innerHTML =
+      i +
+      1 +
+      "<small>" +
+      (button.disabled ? "—" : starRow(stars[i])) +
+      "</small>";
+    button.onclick = () => {
+      level = i;
+      start();
+    };
+    list.append(button);
+  });
+  const info = document.createElement("p");
+  info.textContent =
+    "Ukończ trasę, by odblokować kolejną. Zachowaj trzy serca i traf idealnie w co najmniej połowę zielonych kominów, by zdobyć trzy gwiazdki.";
+  list.append(info);
+}
+function finish() {
+  const route = routes[level];
+  const award = route ? rating(lives, perfectCount, route.street) : 0;
+  if (route) {
+    stars[level] = Math.max(award, stars[level]);
+    try {
+      localStorage.setItem("santa.lapland", JSON.stringify(stars));
+    } catch {}
+  } else {
+    record = Math.max(score, record);
+    try {
+      localStorage.santaRecord = record;
+    } catch {}
+  }
+  display("end");
+  const success = award > 0;
+  if (success) {
+    bell(784, 0.7);
+    bell(1175, 0.85, 0.05);
+    document.querySelector("h2")!.textContent =
+      level === routes.length - 1 ? "Laponia ukończona!" : "Trasa ukończona!";
+    $("resume").textContent =
+      level === routes.length - 1 ? "Do mapy" : "Dalej ▶";
+  }
+  const accuracy = throws ? Math.round((100 * manualHits) / throws) + "%" : "—";
+  $("message").innerHTML =
+    (route
+      ? '<div class="stars">' +
+        starRow(award) +
+        "</div>" +
+        route.name +
+        " • " +
+        score +
+        " pkt"
+      : "Wynik " + score + "   •   Rekord " + record) +
+    "<br>Dostawy " +
+    deliveries +
+    "   •   Idealne " +
+    perfectCount +
+    "<br>Celność " +
+    accuracy +
+    "   •   Najlepsza seria " +
+    bestCombo;
+}
+
 function display(m: string) {
   mode = m;
   keys.clear();
@@ -135,17 +272,29 @@ function display(m: string) {
   for (const id of ["hud", "pause"]) $(id).hidden = m != "play";
   $("controls").hidden = !touch || m != "play";
   $("overlay").hidden = ["play", "home"].includes(m);
+
   $("menu").hidden = m == "help";
+  $("progress").hidden = m != "play" || level < 0;
+  $("levels").hidden = m != "map";
+  $("resume").hidden = m == "map";
+  $("map").hidden =
+    level < 0 ||
+    m == "map" ||
+    m == "home" ||
+    (m == "end" && level == routes.length - 1 && lives > 0);
+
   document.querySelector("h2")!.textContent =
     m == "end" ? "Koniec trasy" : m == "help" ? "Jak grać?" : "Przerwa";
   $("message").innerHTML =
-    m == "end"
-      ? "Wynik <strong>" + score + "</strong> &nbsp; • &nbsp; Rekord " + record
+    m == "end" || m == "map"
+      ? ""
       : "Dostarczaj prezenty do kominów z zieloną gwiazdką. Omijaj czerwone krzyżyki.<br><br>" +
         (touch
           ? "▲ ▼ &nbsp; Wysokość lotu<br>Zrzuć &nbsp; Prezent"
           : "↑ ↓ lub W S &nbsp; Lot<br>Spacja lub kliknięcie &nbsp; Prezent<br>Esc &nbsp; Pauza") +
-        "<br><br>Unikaj pomyłek i zbieraj błękitne paczki. Pięć idealnych trafień uruchamia magię!";
+        "<br><br>" +
+        (level < 0 ? "Zbieraj błękitne paczki. " : "") +
+        "Pięć idealnych trafień uruchamia magię!";
   $("resume").textContent =
     m == "end" ? "Jeszcze raz" : m == "help" ? "Graj" : "Wznów";
 }
@@ -172,33 +321,44 @@ function burst(x: number, y: number, s: string, c = "#ffe55e") {
     });
 }
 function reset(home = false) {
+  if (home) level = -1;
+  if (level !== skyLevel) refreshSky();
+  const route = routes[level];
+  passed = deliveries = perfectCount = bestCombo = throws = manualHits = 0;
+
   dist =
     combo =
     score =
     cool =
     wind =
+    driftX =
     magic =
     magicTime =
     timer =
     throwTime =
       0;
-  speed = 4.6;
+  speed = route?.speed ?? 4.6;
   lives = 3;
   Y = 9;
   bonus = "";
   sparks.length = labels.length = 0;
   houses.forEach((h, i) => {
+    h.index = i;
     h.done = false;
-    h.good = i % 3 != 1;
+
+    const stop = route && stopAt(route.street, i);
+    h.o.visible = !route || !!stop;
+    h.good = stop?.good ?? i % 3 != 1;
+
     h.flash = 0;
     h.o.position.set(
       (home ? W * 0.127 : A + 8) + i * 6.65,
-      [4.7, 3.8, 4.35, 5.25][i % 4],
+      stop?.height ?? heights[i % 4],
       0,
     );
   });
   trees.forEach((o, i) => {
-    o.position.set(i * 3 - 3, -1, i % 2 ? -4 : 1.8);
+    o.position.set(i * 3 - 3, -1, i % 2 ? -4 : -2);
     o.scale.setScalar(i % 2 ? random(1.05, 1.66) : random(0.45, 0.82));
   });
   packs.forEach((p) => (p.o.visible = false));
@@ -206,7 +366,7 @@ function reset(home = false) {
   try {
     record = Number(localStorage.santaRecord) || 0;
   } catch {}
-  bonusObj.visible = !home;
+  bonusObj.visible = !home && !route;
   display(home ? "home" : "play");
 }
 reset(true);
@@ -214,10 +374,17 @@ function start() {
   audio ??= new AudioContext();
   audio.resume();
   bell(660);
+
+  if (mode == "map" && level < 0) return;
+  if (mode == "end" && level >= 0 && lives > 0) {
+    if (level === routes.length - 1) return showMap();
+    level++;
+  }
   if (mode == "pause") display("play");
   else reset();
 }
 $("start").onclick = $("resume").onclick = start;
+$("routes").onclick = $("map").onclick = showMap;
 $("menu").onclick = () => reset(true);
 $("help").onclick = () => display("help");
 $("pause").onclick = () => display("pause");
@@ -228,6 +395,7 @@ function drop() {
   if (mode != "play" || cool > 0) return;
   const p = packs.find((p) => !p.o.visible);
   if (!p) return;
+  throws++;
   p.o.visible = true;
   p.o.position.set(A, Y - 0.68, 0);
   p.v = speed * 0.84;
@@ -238,6 +406,17 @@ function drop() {
   bell(392, 0.18);
 }
 window.onkeydown = (e) => {
+  if (mode === "map") {
+    if (e.code === "Escape") reset(true);
+    return;
+  }
+  if (
+    mode !== "play" &&
+    e.target instanceof HTMLButtonElement &&
+    e.target.offsetWidth &&
+    (e.code === "Enter" || e.code === "Space")
+  )
+    return;
   if (["Space", "ArrowUp", "ArrowDown", "Enter"].includes(e.code))
     e.preventDefault();
   if (e.repeat) return;
@@ -275,13 +454,7 @@ function miss(x: number, y: number) {
   combo = 0;
   bell(147, 0.55);
   burst(x, y, "−1 ♥", "#ff8199");
-  if (lives <= 0) {
-    record = Math.max(score, record);
-    try {
-      localStorage.santaRecord = record;
-    } catch {}
-    display("end");
-  }
+  if (lives <= 0) finish();
 }
 function hit(h: (typeof houses)[number], err: number) {
   h.done = true;
@@ -290,9 +463,11 @@ function hit(h: (typeof houses)[number], err: number) {
     miss(x, y);
     return;
   }
-  combo++;
+  deliveries++;
+  bestCombo = Math.max(bestCombo, ++combo);
   h.flash = 1;
   const perfect = err < 0.24;
+  if (perfect) perfectCount++;
   score +=
     (perfect ? 200 : 100) *
     Math.min(5, 1 + Math.floor(combo / 4)) *
@@ -315,10 +490,15 @@ function update(dt: number) {
     bell(f, 1, 0.022);
     if (note % 4 == 1) bell(f / 4, 1.4, 0.035);
   }
-  speed = Math.min(9, 4.6 + dist / 145);
+  const route = routes[level];
+  speed = route?.speed ?? Math.min(9, 4.6 + dist / 145);
   const dx = speed * dt;
   dist += dx;
-  wind = dist < 35 ? 0 : Math.round(3 * Math.sin(dist * 0.066));
+  wind = route
+    ? Math.round(route.wind * Math.sin(dist * 0.066))
+    : dist < 35
+      ? 0
+      : Math.round(3 * Math.sin(dist * 0.066));
   Y = T.MathUtils.clamp(
     Y +
       dt *
@@ -333,13 +513,13 @@ function update(dt: number) {
   magicTime = Math.max(0, magicTime - dt);
   throwTime -= dt;
   for (const o of trees) {
-    o.position.x -= dx * (o.position.z < 0 ? 0.69 : 1.16);
+    o.position.x -= dx * (o.position.z < -3 ? 0.64 : 0.84);
     if (o.position.x < -3) o.position.x += 72;
   }
   const b = bonusObj.position;
   b.x -= dx;
   bonusObj.rotation.y = t * 3;
-  if (b.x < 0 || Math.hypot(b.x - A, b.y - Y) < 1.32) {
+  if (bonusObj.visible && (b.x < 0 || Math.hypot(b.x - A, b.y - Y) < 1.32)) {
     if (b.x >= 0) {
       bonus = ["Tarcza", "Punkty ×2", "Magnes"][Math.floor(random(0, 3))];
       timer = 10;
@@ -349,9 +529,12 @@ function update(dt: number) {
     b.set(W + random(19, 31), random(7.5, 11), 0);
   }
   for (const h of houses) {
+    if (!h.o.visible) continue;
     const a = h.o.position;
     a.x -= dx;
     h.flash = Math.max(0, h.flash - dt);
+
+    if (route && a.x < A - 1.65) passed = Math.max(passed, h.index + 1);
     if (!h.done && a.x < A - 1.65) {
       h.done = true;
       if (h.good) miss(a.x, a.y);
@@ -360,14 +543,41 @@ function update(dt: number) {
     if (mode != "play") return;
     if (!h.done && h.good && magicTime > 0 && a.x < A + 2) hit(h, 0.28);
     if (a.x < -4) {
+      if (route) {
+        const index = (h.index += houses.length);
+        const stop = stopAt(route.street, index);
+        if (!stop) {
+          h.o.visible = false;
+          continue;
+        }
+        a.set(A + 8 + index * 6.65 - dist, stop.height, 0);
+        h.done = false;
+        h.good = stop.good;
+        h.flash = 0;
+        continue;
+      }
       a.set(
         Math.max(...houses.map((v) => v.o.position.x)) + random(5.9, 7.8),
         random(3.55, 5.3),
         0,
       );
       h.done = false;
+      h.flash = 0;
       h.good = Math.random() > 0.32;
     }
+  }
+
+  if (route) {
+    $("progress").textContent =
+      level +
+      1 +
+      ". " +
+      route.name +
+      "   •   " +
+      passed +
+      " / " +
+      route.street.length;
+    if (passed === route.street.length) return finish();
   }
   for (const p of packs)
     if (p.o.visible) {
@@ -379,6 +589,7 @@ function update(dt: number) {
       p.vy -= 18 * dt;
       p.o.rotation.z += dt * 5;
       for (const h of houses) {
+        if (!h.o.visible) continue;
         const { x, y } = h.o.position,
           err = Math.abs(x - a.x);
         if (
@@ -387,7 +598,10 @@ function update(dt: number) {
           err < (timer > 0 && bonus == "Magnes" && h.good ? 1.85 : 0.7)
         ) {
           p.o.visible = false;
-          if (!h.done) hit(h, err);
+          if (!h.done) {
+            if (h.good) manualHits++;
+            hit(h, err);
+          }
           break;
         }
       }
@@ -409,7 +623,7 @@ const flakes = Array.from({ length: 220 }, () => [
   random(0.4, 2.1),
 ]);
 function draw(dt: number) {
-  const home = mode == "home" || mode == "help";
+  const home = mode == "home" || mode == "help" || mode == "map";
   const x =
       (home ? (W < 19 ? W * 0.34 : Math.min(3.35, W * 0.13)) : A) +
       (home ? 0.24 * Math.sin(t) : 0),
@@ -430,6 +644,7 @@ function draw(dt: number) {
     houses.find((h) => {
       const remaining = h.o.position.x - A - 2;
       return (
+        h.o.visible &&
         h.good &&
         !h.done &&
         remaining >= 0 &&
@@ -455,6 +670,18 @@ function draw(dt: number) {
   deliveryLight.position.y -= 1.4;
   deliveryLight.position.z = 3.1;
   deliveryLight.intensity = lit.flash * 12;
+  for (const h of houses) {
+    const { x, y } = h.o.position;
+    h.street.position.set(0, 0.29 - y, 2.84);
+    if (h.snowArm)
+      h.snowArm.rotation.z = 0.24 + 0.57 * Math.sin(t * 4 + x * 0.19);
+    h.child.visible = home ? h.hasLamp : h.flash > 0;
+    if (h.child.visible) {
+      const rise = home ? 1 : Math.min(1, (1 - h.flash) * 7, h.flash * 5);
+      h.child.scale.setScalar(0.91 * rise);
+      h.childArm.rotation.z = 0.37 + 0.61 * Math.sin(t * 11 + x * 0.15);
+    }
+  }
   renderer.render(scene, cam);
   const g = ctx;
   g.clearRect(0, 0, innerWidth, innerHeight);
@@ -529,7 +756,13 @@ function draw(dt: number) {
   }
   for (const h of houses) {
     const { x, y } = h.o.position;
-    if (x > W + 4) continue;
+    if (!h.o.visible || x > W + 4) continue;
+    if (h.hasLamp) {
+      const lampX = x + 2.36,
+        lampY = sy(2.73) + 0.56;
+      glow(lampX, lampY, 1.26 + 0.054 * Math.sin(t * 4 + x), "#ff9b27");
+      glow(lampX, lampY, 0.61, "#fff9b8");
+    }
     for (const a of [-1.17, 0, 1.17])
       glow(x - 1.18 + a, sy(y - (a ? 3.31 : 1.7)) + 0.35, 0.99, "#ffad29");
 
@@ -609,11 +842,12 @@ function draw(dt: number) {
       disc(u, sy(v), 0.064, "#fffcdddf");
     }
     const b = bonusObj.position;
-    glow(b.x, sy(b.y), 0.85, "#42fdff");
+    if (bonusObj.visible) glow(b.x, sy(b.y), 0.85, "#42fdff");
   }
+  driftX += dt * (wind * 0.28 - 0.013 * W);
   for (const [a, b, r] of flakes)
     disc(
-      ((a + 2e4 - t * 0.013 * r) % 1) * W + 0.21 * Math.sin(t + a * 43),
+      ((a + 2e4 + (driftX * r) / W) % 1) * W + 0.21 * Math.sin(t + a * 43),
       (((b + t * 0.045 * r) % 1) - 0.5) * H,
       0.026 * r,
       "#ffffffaa",
