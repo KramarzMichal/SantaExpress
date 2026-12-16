@@ -1,7 +1,32 @@
+import {
+  routes,
+  heights,
+  rating,
+  stopAt,
+  readStars,
+  chapterAt,
+  breeze,
+  chapterSize,
+  chapters,
+  hints,
+  parisScale,
+} from "./routes";
+import { flights, dailyFlight, bestKey, bestFor, type Flight } from "./flights";
 import * as T from "three";
 import "./style.css";
 import { backdrop } from "./sky";
-import { house, gift, pine, sleigh } from "./models";
+import {
+  house,
+  gift,
+  pine,
+  sleigh,
+  lamp,
+  snowman,
+  snowbank,
+  resident,
+  marketTree,
+  gondolaLift,
+} from "./models";
 const $ = (id: string) => document.getElementById(id)!;
 const renderer = new T.WebGLRenderer({ canvas: $("world"), antialias: true });
 const scene = new T.Scene(),
@@ -15,14 +40,52 @@ scene.add(sun, rim, new T.HemisphereLight(0xd0eaff, 0xffb7da, 1.66));
 const deliveryLight = new T.PointLight(0xffaa43, 0, 5);
 const magicLight = new T.PointLight(0x66edff, 0, 7);
 scene.add(deliveryLight, magicLight);
-const hero = sleigh(scene),
-  templates = Array.from({ length: 4 }, (_, i) => house(new T.Group(), i)),
-  houses = Array.from({ length: 10 }, (_, i) => ({
-    o: templates[i % 4].clone(),
+const hero = sleigh(scene);
+const spruce = marketTree(scene);
+const cable = gondolaLift(scene);
+const library = new T.Group();
+const children = Array.from({ length: 4 }, (_, i) => resident(library, i));
+const buildings = new Map<number, T.Group[]>();
+function facade(chapter: number, index: number) {
+  const style = chapter < 0 || chapter === 2 ? 0 : chapter;
+  if (!buildings.has(style))
+    buildings.set(
+      style,
+      Array.from({ length: 4 }, (_, i) => house(library, i, style)),
+    );
+  return buildings.get(style)![index % 4].clone();
+}
+const drift = snowbank(library),
+  streetLamp = lamp(library),
+  frosty = snowman(library);
+const houses = Array.from({ length: 10 }, (_, i) => {
+  const o = new T.Group();
+  const building = facade(0, i);
+  o.add(building);
+  const child = children[i % 4].clone();
+  child.position.set(-1.22, -2.16, 1.94);
+  child.rotation.y = -0.24;
+  o.add(child);
+  const street = drift.clone();
+  const hasLamp = i % 2 === 1;
+  const decoration = (hasLamp ? streetLamp : frosty).clone();
+  decoration.position.set(2.36, 0.117, 0);
+  street.add(decoration);
+  o.add(street);
+  return {
+    o,
+    building,
+    child,
+    index: i,
+    street,
+    hasLamp,
+    childArm: child.getObjectByName("mitten")!,
+    snowArm: decoration.getObjectByName("mitten"),
     good: true,
     done: false,
     flash: 0,
-  }));
+  };
+});
 const enchantedPack = gift(scene, "#ffc132");
 scene.add(...houses.map((h) => h.o));
 const tree = pine(scene),
@@ -38,6 +101,8 @@ const packs = Array.from({ length: 9 }, (_, i) => ({
   vy: 0,
   ax: 0,
 }));
+let level = -1,
+  skyLevel = -1;
 let W = 24,
   H = 14,
   S = 1,
@@ -47,7 +112,10 @@ let W = 24,
   t = 0,
   dist = 0,
   speed = 5,
+  boost = 0,
+  pitch = 0,
   wind = 0,
+  driftX = 0,
   combo = 0,
   lives = 3,
   score = 0,
@@ -60,7 +128,9 @@ let W = 24,
   throwTime = 0;
 let touch = matchMedia("(pointer:coarse)").matches;
 const bonusObj = gift(scene, "#25def2");
+let redraw = true;
 function resize() {
+  redraw = true;
   const prev = A;
   const w = innerWidth,
     h = innerHeight,
@@ -70,7 +140,7 @@ function resize() {
   H = h / S;
   A = Math.min(W * 0.205, 5.2);
 
-  if (mode != "home" && mode != "help") {
+  if (mode != "home" && mode != "help" && mode != "map" && mode != "choices") {
     for (const { o } of [...houses, ...packs]) o.position.x += A - prev;
     bonusObj.position.x += A - prev;
   } else houses.forEach((h, i) => (h.o.position.x = W * 0.127 + i * 6.65));
@@ -90,8 +160,12 @@ function resize() {
   cam.position.set(0, H / 2 + 6, 30);
   cam.rotation.x = -Math.atan(0.2);
   cam.updateProjectionMatrix();
+  refreshSky();
+}
+function refreshSky() {
+  skyLevel = level;
   if (scene.background instanceof T.Texture) scene.background.dispose();
-  const tex = new T.CanvasTexture(backdrop());
+  const tex = new T.CanvasTexture(backdrop(level, chapterAt(level)));
   tex.colorSpace = T.SRGBColorSpace;
   scene.background = tex;
 }
@@ -127,25 +201,202 @@ $("sound").onclick = () => {
   soundIcon();
   bell(784);
 };
+
 const keys = new Set<string>();
+let flight: Flight = "endless";
+let daily = dailyFlight(),
+  dailyBonus = 0,
+  seconds = 90;
+const limit = 12;
+function currentRoute() {
+  return flight === "daily" ? daily : routes[level];
+}
+function chooseFlight() {
+  reset(true);
+  display("choices");
+  daily = dailyFlight();
+  document.querySelector("h2")!.textContent = "Tryby gry";
+  $("message").textContent = "Wybierz rodzaj lotu";
+  const choices = $("choices");
+  choices.replaceChildren();
+  for (const key of Object.keys(flights) as (keyof typeof flights)[]) {
+    const option = document.createElement("button"),
+      item = flights[key];
+    option.id = key;
+    const high = bestFor(key, daily.day);
+    option.innerHTML =
+      "<span>" +
+      item.icon +
+      " " +
+      item.name +
+      "</span><small>" +
+      item.detail +
+      "</small>" +
+      (high ? "<em>Rekord " + high + "</em>" : "");
+    option.onclick = () => {
+      flight = key;
+      start();
+    };
+    choices.append(option);
+  }
+}
+const stars = readStars();
+let passed = 0,
+  deliveries = 0,
+  perfectCount = 0,
+  bestCombo = 0,
+  throws = 0,
+  manualHits = 0;
+function starRow(n: number) {
+  return "★".repeat(n) + "☆".repeat(3 - n);
+}
+function showMap(chapter = chapterAt(Math.max(0, level))) {
+  reset(true);
+  display("map");
+  const first = chapter * chapterSize;
+  const heading = document.querySelector("h2")!;
+  heading.textContent = chapters[chapter];
+  for (const direction of [-1, 1]) {
+    const arrow = document.createElement("button");
+    arrow.className = "chapter";
+    arrow.disabled = !chapters[chapter + direction];
+    arrow.textContent = direction < 0 ? "‹" : "›";
+    arrow.setAttribute(
+      "aria-label",
+      direction < 0 ? "Poprzednia kraina" : "Następna kraina",
+    );
+    arrow.onclick = () => showMap(chapter + direction);
+    if (direction < 0) heading.prepend(arrow);
+    else heading.append(arrow);
+  }
+  $("message").textContent =
+    "Wybierz poziom   •   " +
+    stars.slice(first, first + chapterSize).reduce((a, b) => a + b, 0) +
+    " / " +
+    chapterSize * 3 +
+    " ★";
+  const list = $("levels");
+  list.replaceChildren();
+  routes.forEach((route, i) => {
+    if (chapterAt(i) !== chapter) return;
+    const button = document.createElement("button");
+    button.disabled = i > 0 && !stars[i - 1];
+    button.title = route.name;
+    button.setAttribute(
+      "aria-label",
+      i + 1 + ". " + route.name + " • " + stars[i] + " / 3",
+    );
+    button.innerHTML =
+      i +
+      1 +
+      "<small>" +
+      (button.disabled ? "—" : starRow(stars[i])) +
+      "</small>";
+    button.onclick = () => {
+      level = i;
+      start();
+    };
+    list.append(button);
+  });
+  const info = document.createElement("p");
+  info.textContent =
+    hints[chapter] +
+    " " +
+    (first > 0 && !stars[first - 1]
+      ? "Ukończ poprzednią krainę, by odblokować ten rozdział."
+      : "Aby zdobyć trzy gwiazdki, zachowaj trzy serca i traf idealnie w co najmniej połowę zielonych kominów.");
+  list.append(info);
+}
+function finish() {
+  const route = routes[level];
+  const award = route ? rating(lives, perfectCount, route.street) : 0;
+  if (route) {
+    stars[level] = Math.max(award, stars[level]);
+    try {
+      localStorage.setItem("santa.stars", JSON.stringify(stars));
+    } catch {}
+  } else {
+    record = Math.max(score, record);
+    try {
+      localStorage.setItem(bestKey(flight, daily.day), String(record));
+    } catch {}
+  }
+  display("end");
+  if (flight !== "endless")
+    document.querySelector("h2")!.textContent = flights[flight].name;
+  const success = award > 0;
+  if (success) {
+    bell(784, 0.7);
+    bell(1175, 0.85, 0.05);
+    document.querySelector("h2")!.textContent =
+      (level + 1) % chapterSize === 0
+        ? "Ukończono • " + chapters[chapterAt(level)]
+        : "Trasa ukończona!";
+    $("resume").textContent =
+      level === routes.length - 1
+        ? "Do mapy"
+        : (level + 1) % chapterSize === 0
+          ? chapters[chapterAt(level + 1)] + " ▶"
+          : "Dalej ▶";
+  }
+  const accuracy = throws ? Math.round((100 * manualHits) / throws) + "%" : "—";
+  $("message").innerHTML =
+    (route
+      ? '<div class="stars">' +
+        starRow(award) +
+        "</div>" +
+        route.name +
+        " • " +
+        score +
+        " pkt"
+      : "Wynik " + score + "   •   Rekord " + record) +
+    "<br>Dostawy " +
+    deliveries +
+    "   •   Idealne " +
+    perfectCount +
+    "<br>Celność " +
+    accuracy +
+    "   •   Najlepsza seria " +
+    bestCombo;
+}
+
 function display(m: string) {
   mode = m;
+  redraw = true;
   keys.clear();
   for (const id of ["home", "guide", "help"]) $(id).hidden = m != "home";
   for (const id of ["hud", "pause"]) $(id).hidden = m != "play";
   $("controls").hidden = !touch || m != "play";
   $("overlay").hidden = ["play", "home"].includes(m);
+
   $("menu").hidden = m == "help";
+  $("progress").hidden = m != "play" || (level < 0 && flight === "endless");
+  $("levels").hidden = m != "map";
+  $("choices").hidden = m != "choices";
+  $("finish").hidden =
+    m !== "pause" || flight === "endless" || flight === "daily";
+  $("resume").hidden = m == "map" || m === "choices";
+  $("map").hidden =
+    (level < 0 && !(flight !== "endless" && m === "end")) ||
+    m == "map" ||
+    m == "home" ||
+    (m == "end" && level == routes.length - 1 && lives > 0);
+
+  $("map").textContent = flight === "endless" ? "Wybór poziomu" : "Inne tryby";
   document.querySelector("h2")!.textContent =
     m == "end" ? "Koniec trasy" : m == "help" ? "Jak grać?" : "Przerwa";
   $("message").innerHTML =
-    m == "end"
-      ? "Wynik <strong>" + score + "</strong> &nbsp; • &nbsp; Rekord " + record
+    m == "end" || m == "map"
+      ? ""
       : "Dostarczaj prezenty do kominów z zieloną gwiazdką. Omijaj czerwone krzyżyki.<br><br>" +
         (touch
-          ? "▲ ▼ &nbsp; Wysokość lotu<br>Zrzuć &nbsp; Prezent"
-          : "↑ ↓ lub W S &nbsp; Lot<br>Spacja lub kliknięcie &nbsp; Prezent<br>Esc &nbsp; Pauza") +
-        "<br><br>Unikaj pomyłek i zbieraj błękitne paczki. Pięć idealnych trafień uruchamia magię!";
+          ? "▲ ▼ &nbsp; Wysokość lotu<br>» &nbsp; Przytrzymaj, żeby przyspieszyć<br>Zrzuć &nbsp; Prezent"
+          : "↑ ↓ lub W S &nbsp; Lot<br>Shift &nbsp; Przyspieszenie<br>Spacja lub kliknięcie &nbsp; Prezent<br>Esc &nbsp; Pauza") +
+        "<br><br>" +
+        (flight !== "endless"
+          ? flights[flight].detail
+          : (level < 0 ? "Zbieraj błękitne paczki. " : "") +
+            "Pięć idealnych trafień uruchamia magię!");
   $("resume").textContent =
     m == "end" ? "Jeszcze raz" : m == "help" ? "Graj" : "Wznów";
 }
@@ -172,41 +423,68 @@ function burst(x: number, y: number, s: string, c = "#ffe55e") {
     });
 }
 function reset(home = false) {
+  if (home) {
+    level = -1;
+    flight = "endless";
+  }
+  if (flight === "daily") daily = dailyFlight();
+  dailyBonus = 0;
+  seconds = 90;
+  if (level !== skyLevel) refreshSky();
+  const route = currentRoute();
+  passed = deliveries = perfectCount = bestCombo = throws = manualHits = 0;
+  const chapter = chapterAt(level);
+  const city = chapter === 1 || chapter >= 3;
+  cable.lift.visible = chapterAt(level) === 2;
+  spruce.visible = chapter === 1;
+  spruce.position.set(5.4, -1.268, -3.3);
+
   dist =
+    boost =
+    pitch =
     combo =
     score =
     cool =
     wind =
+    driftX =
     magic =
     magicTime =
     timer =
     throwTime =
       0;
-  speed = 4.6;
+  speed = route?.speed ?? 4.6;
   lives = 3;
   Y = 9;
   bonus = "";
   sparks.length = labels.length = 0;
   houses.forEach((h, i) => {
+    h.o.remove(h.building);
+    h.building = facade(chapter, i);
+    h.o.add(h.building);
+    h.index = i;
     h.done = false;
-    h.good = i % 3 != 1;
+
+    const stop = route && stopAt(route.street, i);
+    h.o.visible = !route || !!stop;
+    h.good = stop?.good ?? i % 3 != 1;
+
     h.flash = 0;
     h.o.position.set(
       (home ? W * 0.127 : A + 8) + i * 6.65,
-      [4.7, 3.8, 4.35, 5.25][i % 4],
+      stop?.height ?? heights[i % 4],
       0,
     );
   });
   trees.forEach((o, i) => {
-    o.position.set(i * 3 - 3, -1, i % 2 ? -4 : 1.8);
+    o.visible = !city || i % 4 === 1;
+    o.position.set(i * 3 - 3, -1, i % 2 ? -4 : -2);
     o.scale.setScalar(i % 2 ? random(1.05, 1.66) : random(0.45, 0.82));
   });
   packs.forEach((p) => (p.o.visible = false));
   bonusObj.position.set(30, 9, 0);
-  try {
-    record = Number(localStorage.santaRecord) || 0;
-  } catch {}
-  bonusObj.visible = !home;
+  record = bestFor(flight, daily.day);
+  bonusObj.visible = !home && level < 0 && flight !== "precision";
+  if (flight === "daily") placeDailyBonus();
   display(home ? "home" : "play");
 }
 reset(true);
@@ -214,10 +492,23 @@ function start() {
   audio ??= new AudioContext();
   audio.resume();
   bell(660);
+
+  if (mode == "map" && level < 0) return;
+  if (mode == "end" && level >= 0 && lives > 0) {
+    if (level === routes.length - 1) return showMap();
+    level++;
+  }
   if (mode == "pause") display("play");
   else reset();
 }
 $("start").onclick = $("resume").onclick = start;
+$("routes").onclick = () => {
+  const next = stars.findIndex((n) => !n);
+  showMap(chapterAt(next < 0 ? routes.length - 1 : next));
+};
+$("flights").onclick = chooseFlight;
+$("finish").onclick = finish;
+$("map").onclick = () => (flight === "endless" ? showMap() : chooseFlight());
 $("menu").onclick = () => reset(true);
 $("help").onclick = () => display("help");
 $("pause").onclick = () => display("pause");
@@ -225,9 +516,11 @@ window.onblur = () => {
   if (mode == "play") display("pause");
 };
 function drop() {
-  if (mode != "play" || cool > 0) return;
+  if (mode != "play" || cool > 0 || (flight === "precision" && throws >= limit))
+    return;
   const p = packs.find((p) => !p.o.visible);
   if (!p) return;
+  throws++;
   p.o.visible = true;
   p.o.position.set(A, Y - 0.68, 0);
   p.v = speed * 0.84;
@@ -238,6 +531,17 @@ function drop() {
   bell(392, 0.18);
 }
 window.onkeydown = (e) => {
+  if (mode === "map" || mode === "choices") {
+    if (e.code === "Escape") reset(true);
+    return;
+  }
+  if (
+    mode !== "play" &&
+    e.target instanceof HTMLButtonElement &&
+    e.target.offsetWidth &&
+    (e.code === "Enter" || e.code === "Space")
+  )
+    return;
   if (["Space", "ArrowUp", "ArrowDown", "Enter"].includes(e.code))
     e.preventDefault();
   if (e.repeat) return;
@@ -258,6 +562,7 @@ $("drop").onpointerdown = drop;
 for (const [id, key] of [
   ["up", "KeyW"],
   ["down", "KeyS"],
+  ["boost", "ShiftLeft"],
 ]) {
   $(id).onpointerdown = (e) => {
     $(id).setPointerCapture(e.pointerId);
@@ -266,6 +571,12 @@ for (const [id, key] of [
   $(id).onlostpointercapture = () => keys.delete(key);
 }
 function miss(x: number, y: number) {
+  if (flight === "cozy" || flight === "precision" || flight === "rush") {
+    combo = 0;
+    if (flight === "cozy") return;
+    burst(x, y, "Pudło", "#ffb5a2");
+    return;
+  }
   if (bonus == "Tarcza" && timer > 0) {
     timer = 0;
     burst(x, y, "Tarcza!");
@@ -275,13 +586,7 @@ function miss(x: number, y: number) {
   combo = 0;
   bell(147, 0.55);
   burst(x, y, "−1 ♥", "#ff8199");
-  if (lives <= 0) {
-    record = Math.max(score, record);
-    try {
-      localStorage.santaRecord = record;
-    } catch {}
-    display("end");
-  }
+  if (lives <= 0) finish();
 }
 function hit(h: (typeof houses)[number], err: number) {
   h.done = true;
@@ -290,20 +595,44 @@ function hit(h: (typeof houses)[number], err: number) {
     miss(x, y);
     return;
   }
-  combo++;
+  deliveries++;
+  bestCombo = Math.max(bestCombo, ++combo);
   h.flash = 1;
   const perfect = err < 0.24;
+  if (perfect) perfectCount++;
   score +=
     (perfect ? 200 : 100) *
     Math.min(5, 1 + Math.floor(combo / 4)) *
     (timer > 0 && bonus == "Punkty ×2" ? 2 : 1);
-  burst(x, y, perfect ? "Idealnie!" : "Brawo!");
+  if (perfect && flight === "rush") seconds += 1;
+  burst(x, y, perfect ? (flight === "rush" ? "+1 s" : "Idealnie!") : "Brawo!");
   bell(660 * 2 ** ((combo % 8) / 12));
   bell(990, 0.55, 0.04);
-  if (perfect && ++magic == 5) {
+  if (perfect && flight !== "precision" && ++magic == 5) {
     magic = 0;
     magicTime = 7;
   }
+}
+function placeDailyBonus() {
+  const item = daily.bonuses[dailyBonus];
+  bonusObj.visible = !!item;
+  if (item) bonusObj.position.set(A + item.distance - dist, item.height, 0);
+}
+function catchRadius(good: boolean) {
+  return timer > 0 && bonus === "Magnes" && good
+    ? 1.85
+    : 0.7 * (chapterAt(level) === 4 ? parisScale : 1);
+}
+// Both gift and chimney scroll by dx. Predict in the chimney's frame of reference.
+function canStillLand(chimney: T.Vector3, good: boolean, dx: number) {
+  return packs.some((p) => {
+    if (!p.o.visible || p.o.position.y < chimney.y) return false;
+    const remaining =
+      (p.vy + Math.sqrt(p.vy * p.vy + 36 * (p.o.position.y - chimney.y))) / 18;
+    const landing =
+      p.o.position.x + p.v * remaining + 0.5 * p.ax * remaining * remaining;
+    return Math.abs(landing - (chimney.x + dx)) < catchRadius(good);
+  });
 }
 function update(dt: number) {
   if (t > next) {
@@ -315,60 +644,117 @@ function update(dt: number) {
     bell(f, 1, 0.022);
     if (note % 4 == 1) bell(f / 4, 1.4, 0.035);
   }
-  speed = Math.min(9, 4.6 + dist / 145);
+  const route = currentRoute();
+  if (flight === "rush") {
+    seconds -= dt;
+    if (seconds <= 0) return finish();
+  }
+  const accelerating = keys.has("ShiftLeft") || keys.has("ShiftRight");
+  boost = T.MathUtils.damp(boost, accelerating ? 1 : 0, 5, dt);
+  if (boost < 0.001) boost = 0;
+  speed =
+    (route?.speed ??
+      (flight === "cozy"
+        ? 3.35
+        : flight === "precision"
+          ? 5.1
+          : Math.min(9, 4.6 + dist / 145))) *
+    (1 + 0.36 * boost);
   const dx = speed * dt;
+  if (spruce.visible) {
+    spruce.position.x -= dx * 0.51;
+    if (spruce.position.x < -2.5) spruce.position.x = W + 5;
+  }
   dist += dx;
-  wind = dist < 35 ? 0 : Math.round(3 * Math.sin(dist * 0.066));
+  wind = route
+    ? breeze(level, dist, route.wind)
+    : dist < 35 || flight === "cozy"
+      ? 0
+      : Math.round(3 * Math.sin(dist * 0.066));
+  const previousY = Y;
   Y = T.MathUtils.clamp(
     Y +
       dt *
         6 *
         (Number(keys.has("KeyW") || keys.has("ArrowUp")) -
           Number(keys.has("KeyS") || keys.has("ArrowDown"))),
-    7.25,
-    Math.min(12.5, H - 2.95),
+    chapterAt(level) === 1 || chapterAt(level) === 4 ? 8.44 : 7.25,
+    Math.min(12.5, H - 3.12),
   );
+  pitch = T.MathUtils.damp(pitch, Math.sign(Y - previousY) * 0.096, 8, dt);
   cool -= dt;
   timer -= dt;
   magicTime = Math.max(0, magicTime - dt);
   throwTime -= dt;
   for (const o of trees) {
-    o.position.x -= dx * (o.position.z < 0 ? 0.69 : 1.16);
+    o.position.x -= dx * (o.position.z < -3 ? 0.64 : 0.84);
     if (o.position.x < -3) o.position.x += 72;
   }
   const b = bonusObj.position;
   b.x -= dx;
   bonusObj.rotation.y = t * 3;
-  if (b.x < 0 || Math.hypot(b.x - A, b.y - Y) < 1.32) {
-    if (b.x >= 0) {
-      bonus = ["Tarcza", "Punkty ×2", "Magnes"][Math.floor(random(0, 3))];
+  if (
+    bonusObj.visible &&
+    (b.x < A - 1.4 || Math.hypot(b.x - A, b.y - Y) < 1.32)
+  ) {
+    if (b.x >= A - 1.4) {
+      bonus =
+        flight === "daily"
+          ? daily.bonuses[dailyBonus].name
+          : ["Tarcza", "Punkty ×2", "Magnes"][
+              Math.floor(random(flight === "endless" ? 0 : 1, 3))
+            ];
       timer = 10;
       burst(A, Y, bonus);
       bell(1320);
     }
-    b.set(W + random(19, 31), random(7.5, 11), 0);
+    if (flight === "daily") {
+      dailyBonus++;
+      placeDailyBonus();
+    } else b.set(W + random(19, 31), random(7.5, 11), 0);
   }
   for (const h of houses) {
+    if (!h.o.visible) continue;
     const a = h.o.position;
     a.x -= dx;
     h.flash = Math.max(0, h.flash - dt);
+
+    if (!h.done && a.x < A - 1.65 && canStillLand(a, h.good, dx)) continue;
+    if (route && a.x < A - 1.65) passed = Math.max(passed, h.index + 1);
     if (!h.done && a.x < A - 1.65) {
       h.done = true;
-      if (h.good) miss(a.x, a.y);
-      else score += 25;
+      if (h.good) {
+        if (flight !== "precision") miss(a.x, a.y);
+      } else if (flight !== "precision" && flight !== "rush") score += 25;
     }
     if (mode != "play") return;
     if (!h.done && h.good && magicTime > 0 && a.x < A + 2) hit(h, 0.28);
     if (a.x < -4) {
+      if (route) {
+        const index = (h.index += houses.length);
+        const stop = stopAt(route.street, index);
+        if (!stop) {
+          h.o.visible = false;
+          continue;
+        }
+        a.set(A + 8 + index * 6.65 - dist, stop.height, 0);
+        h.done = false;
+        h.good = stop.good;
+        h.flash = 0;
+        continue;
+      }
       a.set(
         Math.max(...houses.map((v) => v.o.position.x)) + random(5.9, 7.8),
         random(3.55, 5.3),
         0,
       );
       h.done = false;
+      h.flash = 0;
       h.good = Math.random() > 0.32;
     }
   }
+
+  if (route && passed === route.street.length) return finish();
   for (const p of packs)
     if (p.o.visible) {
       const a = p.o.position,
@@ -379,15 +765,19 @@ function update(dt: number) {
       p.vy -= 18 * dt;
       p.o.rotation.z += dt * 5;
       for (const h of houses) {
-        const { x, y } = h.o.position,
-          err = Math.abs(x - a.x);
-        if (
-          old >= y &&
-          a.y <= y &&
-          err < (timer > 0 && bonus == "Magnes" && h.good ? 1.85 : 0.7)
-        ) {
+        if (!h.o.visible) continue;
+        const { x, y } = h.o.position;
+        if (old < y || a.y > y) continue;
+        const overshoot = ((a.y - y) / (old - a.y)) * dt;
+        const err = Math.abs(
+          a.x + p.v * overshoot + 0.5 * p.ax * overshoot * overshoot - x,
+        );
+        if (err < catchRadius(h.good)) {
           p.o.visible = false;
-          if (!h.done) hit(h, err);
+          if (!h.done) {
+            if (h.good) manualHits++;
+            hit(h, err);
+          }
           break;
         }
       }
@@ -397,10 +787,50 @@ function update(dt: number) {
       }
       if (mode != "play") return;
     }
-  $("points").textContent =
-    "★ " + score + "   ×" + Math.min(5, 1 + Math.floor(combo / 4));
-  $("lives").textContent = "♥".repeat(lives);
-  $("wind").textContent = (wind < 0 ? "← " : "→ ") + Math.abs(wind) + " m/s";
+  if (
+    flight === "precision" &&
+    throws >= limit &&
+    !packs.some((p) => p.o.visible)
+  )
+    return finish();
+}
+
+function setLabel(id: string, text: string) {
+  const element = $(id);
+  if (element.textContent !== text) element.textContent = text;
+}
+function showStats() {
+  const route = currentRoute();
+  if (route) {
+    setLabel(
+      "progress",
+      (level >= 0 ? level + 1 + ". " : "") +
+        route.name +
+        "   •   " +
+        passed +
+        " / " +
+        route.street.length,
+    );
+  } else if (flight !== "endless") {
+    setLabel(
+      "progress",
+      flight === "rush"
+        ? "Czas • " + Math.ceil(seconds) + " s"
+        : flight === "precision"
+          ? "Prezenty • " + (limit - throws)
+          : "Spokojny lot",
+    );
+  }
+  setLabel(
+    "points",
+    "★ " + score + "   ×" + Math.min(5, 1 + Math.floor(combo / 4)),
+  );
+  setLabel(
+    "lives",
+    flight === "endless" || flight === "daily" ? "♥".repeat(lives) : "∞",
+  );
+  setLabel("wind", (wind < 0 ? "← " : "→ ") + Math.abs(wind) + " m/s");
+  $("boost").setAttribute("aria-pressed", String(boost > 0.1));
 }
 
 const flakes = Array.from({ length: 220 }, () => [
@@ -409,12 +839,17 @@ const flakes = Array.from({ length: 220 }, () => [
   random(0.4, 2.1),
 ]);
 function draw(dt: number) {
-  const home = mode == "home" || mode == "help";
+  const home =
+    mode == "home" || mode == "help" || mode == "map" || mode === "choices";
   const x =
       (home ? (W < 19 ? W * 0.34 : Math.min(3.35, W * 0.13)) : A) +
       (home ? 0.24 * Math.sin(t) : 0),
-    y = home ? (W < 19 ? H * 0.48 : H * 0.59) + 0.22 * Math.sin(t * 2) : Y;
+    y = home
+      ? (W < 19 ? H * (H >= 20 ? 0.406 : 0.45) : H * 0.59) +
+        0.22 * Math.sin(t * 2)
+      : Y;
   hero.root.position.set(x, y, 0);
+  hero.root.rotation.z = pitch;
   hero.root.scale.setScalar(Math.min(1, W / (home && W >= 19 ? 26 : 20)));
   hero.animate(
     t,
@@ -424,12 +859,14 @@ function draw(dt: number) {
   );
 
   const power = Math.min(1, magicTime * 2, (7 - magicTime) * 4);
+  cable.move(W, t, wind);
   // Keep the guided flight inside the seven-second effect, even at low speed.
   const target =
     magicTime > 0 &&
     houses.find((h) => {
       const remaining = h.o.position.x - A - 2;
       return (
+        h.o.visible &&
         h.good &&
         !h.done &&
         remaining >= 0 &&
@@ -455,6 +892,18 @@ function draw(dt: number) {
   deliveryLight.position.y -= 1.4;
   deliveryLight.position.z = 3.1;
   deliveryLight.intensity = lit.flash * 12;
+  for (const h of houses) {
+    const { x, y } = h.o.position;
+    h.street.position.set(0, 0.29 - y, 2.84);
+    if (h.snowArm)
+      h.snowArm.rotation.z = 0.24 + 0.57 * Math.sin(t * 4 + x * 0.19);
+    h.child.visible = home ? h.hasLamp : h.flash > 0;
+    if (h.child.visible) {
+      const rise = home ? 1 : Math.min(1, (1 - h.flash) * 7, h.flash * 5);
+      h.child.scale.setScalar(0.91 * rise);
+      h.childArm.rotation.z = 0.37 + 0.61 * Math.sin(t * 11 + x * 0.15);
+    }
+  }
   renderer.render(scene, cam);
   const g = ctx;
   g.clearRect(0, 0, innerWidth, innerHeight);
@@ -478,6 +927,20 @@ function draw(dt: number) {
     g.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
   const scale = hero.root.scale.x;
+  const london = chapterAt(level) === 3;
+  const fogDensity = (level % chapterSize) / chapterSize;
+  if (london) {
+    g.save();
+    g.globalAlpha = 0.38 + fogDensity * 0.26;
+    g.scale(2.6, 1);
+    for (let i = 0; i < 14; i++) {
+      const u =
+        ((i * 0.618 + t * 0.021 * (1 + (i % 3)) * 0.51) % 1) * (W / 2.6 + 7) -
+        3.5;
+      glow(u, sy(4.55 + 1.4 * Math.cos(i * 13 + t * 0.55)), 3.3, "#d1ebfa");
+    }
+    g.restore();
+  }
 
   glow(
     hero.nose.x,
@@ -498,6 +961,13 @@ function draw(dt: number) {
     g.fillStyle = "#fff6bb";
     g.fill();
   }
+  if (spruce.visible)
+    glow(
+      spruce.position.x,
+      sy(spruce.position.y + 6.54) - 0.647,
+      1.08 + 0.22 * Math.sin(t * 5),
+      "#ffe45f",
+    );
   if (power) {
     if (enchantedPack.visible) {
       const { x, y } = enchantedPack.position;
@@ -518,6 +988,23 @@ function draw(dt: number) {
     }
     g.restore();
   }
+  if (boost > 0) {
+    g.save();
+    g.globalAlpha = boost * 0.83;
+    g.lineCap = "round";
+    g.strokeStyle = "#fff6ac";
+    g.lineWidth = 0.043;
+    for (let i = 0; i < 14; i++) {
+      const f = (t * 2.7 + i * 0.37) % 1;
+      const u = x - scale * (1.28 + f * 4);
+      const v = sy(y) + scale * (0.48 + 0.38 * Math.sin(i * 37) + pitch * 1.3);
+      g.beginPath();
+      g.moveTo(u, v);
+      g.lineTo(u - 0.82 * scale * boost, v);
+      g.stroke();
+    }
+    g.restore();
+  }
   for (let j = 0; j < 57; j++) {
     const f = (t * 1.35 + j / 57) % 1;
     disc(
@@ -529,7 +1016,13 @@ function draw(dt: number) {
   }
   for (const h of houses) {
     const { x, y } = h.o.position;
-    if (x > W + 4) continue;
+    if (!h.o.visible || x > W + 4) continue;
+    if (h.hasLamp) {
+      const lampX = x + 2.36,
+        lampY = sy(2.73) + 0.56;
+      glow(lampX, lampY, 1.26 + 0.054 * Math.sin(t * 4 + x), "#ff9b27");
+      glow(lampX, lampY, 0.61, "#fff9b8");
+    }
     for (const a of [-1.17, 0, 1.17])
       glow(x - 1.18 + a, sy(y - (a ? 3.31 : 1.7)) + 0.35, 0.99, "#ffad29");
 
@@ -567,16 +1060,31 @@ function draw(dt: number) {
     const error = Math.abs(
       A + speed * 0.84 * flight + (wind * flight * flight) / 2 - x,
     );
-    if (error < 0.7) {
+    if (error < catchRadius(h.good)) {
       glow(x, sy(y), 1.25, h.good ? "#74ffae" : "#ff203c");
       g.strokeStyle = h.good ? "#8effc5" : "#ff5463";
       g.lineWidth = 0.07;
       g.beginPath();
-      g.ellipse(x, sy(y), 0.76, 0.18, 0, 0, 7);
+      g.ellipse(
+        x,
+        sy(y),
+        chapterAt(level) === 4 ? 0.76 * parisScale : 0.76,
+        0.18,
+        0,
+        0,
+        7,
+      );
       g.stroke();
     }
     const z = sy(y) - 0.85 + 0.055 * Math.sin(t * 4 + x),
       c = h.good ? "#00ad78" : "#ee2146";
+    g.save();
+    if (london)
+      g.globalAlpha = T.MathUtils.clamp(
+        (A + 13 - 3 * fogDensity - x) / 3,
+        0.06,
+        1,
+      );
     glow(x, z, 1.04, c);
     disc(x, z, 0.45, "#fffada");
     disc(x, z, 0.395, c);
@@ -600,20 +1108,22 @@ function draw(dt: number) {
         g.stroke();
       }
     }
+    g.restore();
   }
   if (!home) {
     for (let f = 0.04; f < 1.2; f += 0.077) {
       const u = A + speed * 0.84 * f + 0.5 * wind * f * f,
         v = Y - 0.68 - 9 * f * f;
-      if (v < 3.6) break;
+      if (v < (chapterAt(level) === 1 ? 2.98 : 3.6)) break;
       disc(u, sy(v), 0.064, "#fffcdddf");
     }
     const b = bonusObj.position;
-    glow(b.x, sy(b.y), 0.85, "#42fdff");
+    if (bonusObj.visible) glow(b.x, sy(b.y), 0.85, "#42fdff");
   }
+  driftX += dt * (wind * 0.28 - 0.013 * W);
   for (const [a, b, r] of flakes)
     disc(
-      ((a + 2e4 - t * 0.013 * r) % 1) * W + 0.21 * Math.sin(t + a * 43),
+      ((a + 2e4 + (driftX * r) / W) % 1) * W + 0.21 * Math.sin(t + a * 43),
       (((b + t * 0.045 * r) % 1) - 0.5) * H,
       0.026 * r,
       "#ffffffaa",
@@ -648,12 +1158,14 @@ function draw(dt: number) {
   }
   if (!home)
     label(
-      innerWidth * 0.52,
-      Math.max(80, S),
+      innerWidth * (W >= 19 ? 0.708 : 0.52),
+      W >= 19 ? Math.max(59, 1.52 * S) : Math.max(80, S),
       [
-        magicTime > 0
-          ? "✦ Magia " + Math.ceil(magicTime) + " s"
-          : "✦ " + magic + "/5",
+        flight === "precision"
+          ? "Trafienia " + manualHits
+          : magicTime > 0
+            ? "✦ Magia " + Math.ceil(magicTime) + " s"
+            : "✦ " + magic + "/5",
         timer > 0 ? bonus + " " + Math.ceil(timer) + " s" : "Seria " + combo,
       ].join("   •   "),
       "#fff2b0",
@@ -672,7 +1184,11 @@ function frame(now: number) {
       left -= 0.01;
     }
   }
-  draw(dt);
+  if (mode === "play") showStats();
+  if (dt > 0 || redraw) {
+    draw(dt);
+    redraw = false;
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

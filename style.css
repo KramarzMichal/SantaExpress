@@ -155,6 +155,24 @@ i {
   background: #ef254f;
   width: 4em;
 }
+#controls #boost {
+  background: #11617a;
+  color: #ffdd68;
+}
+#controls #boost[aria-pressed="true"] {
+  background: #ae5115;
+  border-color: #ffe478;
+  box-shadow: 0 0 0.7em #ffd96188;
+}
+@media (orientation: landscape) and (max-width: 760px) {
+  #controls button {
+    font-size: clamp(16px, 3vw, 20px);
+  }
+  #progress {
+    left: 58%;
+    font-size: 11px;
+  }
+}
 #overlay {
   background: #05163780;
   display: grid;
@@ -255,4 +273,226 @@ section button {
   #controls button {
     font-size: 1.22em;
   }
+}
+
+#routes {
+  display: block;
+  margin: 1em auto 0;
+  background: linear-gradient(#20789a, #114871);
+  border-color: #83eee1;
+  color: white;
+  font: 700 1.15em Fredoka;
+  padding: 0.51em 1.35em;
+}
+#routes::first-letter,
+.stars,
+#levels small {
+  color: #ffdc54;
+}
+#levels {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.5em;
+  margin-top: 1em;
+}
+#levels button {
+  font: 700 1.36em Fredoka;
+  padding: 0.3em 0.03em;
+  border-radius: 0.64em;
+  margin: 0;
+  background: linear-gradient(#20789a, #114871);
+  border-color: #83eee1;
+}
+#levels button:disabled {
+  background: #142e57;
+  border-color: #38537a;
+  color: #88a0c1;
+  cursor: default;
+  transform: none;
+}
+#levels small {
+  font-size: 0.55em;
+  display: block;
+  margin-top: 0.21em;
+}
+#levels p {
+  grid-column: 1/-1;
+  font-size: 0.86em;
+  margin: 0.48em 0.2em 0;
+  line-height: 1.42;
+}
+#progress {
+  position: fixed;
+  top: 3vh;
+  left: 52%;
+  transform: translateX(-50%);
+  padding: 0.4em 1em;
+  border: 1px solid #6bddcf99;
+  background: #0b214bd9;
+  border-radius: 2em;
+  font-family: Fredoka;
+  white-space: nowrap;
+}
+.stars {
+  font: 700 2.4em Fredoka;
+}
+#map {
+  font-size: 0.91em;
+}
+section {
+  overflow: auto;
+  max-height: 96dvh;
+  touch-action: pan-y;
+}
+section * {
+  touch-action: pan-y;
+}
+@media (max-width: 760px) {
+  #progress {
+    left: 50%;
+    top: auto;
+    bottom: 2.5%;
+    font-size: 12px;
+  }
+}
+@media (max-width: 480px) and (orientation: portrait) {
+  #progress {
+    top: 100px;
+    bottom: auto;
+  }
+  #hud > div {
+    padding: 0.32em;
+  }
+  #hud {
+    font-size: 11px;
+  }
+}
+@media (max-height: 500px) {
+  #routes {
+    font-size: 0.95em;
+    margin-top: 0.75em;
+  }
+  #levels {
+    gap: 0.3em;
+    margin-top: 0.6em;
+  }
+  section {
+    padding: 0.75em;
+  }
+  section button {
+    margin-top: 0.65em;
+  }
+}
+@media (max-aspect-ratio: 19/14) and (min-aspect-ratio: 3/4) {
+  #home {
+    top: 3%;
+    width: 75vw;
+  }
+  #home h1 {
+    font-size: min(10vh, 13vw);
+  }
+  #home .cta {
+    font-size: min(3vh, 3.8vw);
+  }
+  #routes {
+    display: inline-block;
+    margin: 0.4em 0.4em;
+    font-size: min(2.4vh, 2.7vw);
+  }
+}
+
+#routes,
+#flights {
+  display: inline-block;
+  padding: 0.49em 0.93em;
+  margin: 0.85em 0.12em 0;
+  font: 700 1em Fredoka;
+}
+#home {
+  width: max-content;
+  max-width: 98vw;
+}
+#start {
+  display: block;
+  margin: auto;
+}
+#choices {
+  display: grid;
+  gap: 0.59em;
+  margin: 0.8em 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#choices button {
+  background: linear-gradient(#14547d, #133661);
+  color: #fff;
+  border-radius: 1em;
+  display: flex;
+  margin: 0;
+  flex-direction: column;
+  gap: 0.47em;
+  padding: 0.82em;
+  align-items: start;
+  text-align: left;
+  border-color: #70a3ce;
+}
+#choices button:hover,
+#choices button:focus-visible {
+  background: linear-gradient(#136e89, #104469);
+  border-color: #83eee1;
+}
+#choices span {
+  font: 700 1em Fredoka;
+  color: #ffe77e;
+}
+#choices small {
+  font-size: 0.83em;
+  line-height: 1.35;
+}
+#choices em {
+  font-size: 0.8em;
+  font-style: normal;
+  color: #a6faff;
+}
+section:has(#choices:not([hidden])) {
+  width: min(94vw, 30em);
+}
+@media (max-height: 500px) {
+  #routes,
+  #flights {
+    font-size: 12px;
+    margin-top: 0.71em;
+  }
+  #choices {
+    gap: 0.43em;
+    margin: 0.5em 0;
+  }
+  #choices button {
+    padding: 0.51em;
+  }
+}
+@media (min-aspect-ratio: 3/4) and (max-aspect-ratio: 19/14) {
+  #home {
+    width: 98vw;
+  }
+  #start {
+    display: inline-block;
+  }
+  #routes,
+  #flights {
+    font-size: min(2.4vh, 2.7vw);
+    margin: 0.35em;
+  }
+}
+
+h2 button.chapter {
+  display: inline-block;
+  padding: 0 0.29em;
+  font: inherit;
+  line-height: 1;
+  margin: 0 0.44em;
+  background: transparent;
+}
+.chapter:disabled {
+  opacity: 0.24;
+  cursor: default;
 }
