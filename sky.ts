@@ -5,17 +5,24 @@ const palettes = [
   ["#100f42", "#36257c", "#7056bb", "#eab4fc", "#53598d"],
 ];
 export function backdrop(level = -1, chapter = -1) {
-  const city = chapter === 1,
+  const city = chapter === 1 || chapter >= 3,
     alpine = chapter === 2;
   const c = document.createElement("canvas"),
     g = c.getContext("2d")!;
   const H = (c.height = 1200),
     W = (c.width = Math.round((H * innerWidth) / innerHeight));
-  const phase = alpine
-    ? [2, 0, 3, 1][level % 4]
-    : city
-      ? [1, 3, 0, 1, 3][level % 5]
-      : ([0, 1, 1, 2, 0, 3, 1, 2, 3, 2][level] ?? 0);
+  const phase =
+    chapter === 3
+      ? 2
+      : chapter === 4
+        ? level % 2
+          ? 3
+          : 1
+        : alpine
+          ? [2, 0, 3, 1][level % 4]
+          : city
+            ? [1, 3, 0, 1, 3][level % 5]
+            : ([0, 1, 1, 2, 0, 3, 1, 2, 3, 2][level] ?? 0);
   let seed = 812 + level + 1;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   let bg = g.createLinearGradient(0, 0, 0, H);
@@ -63,7 +70,9 @@ export function backdrop(level = -1, chapter = -1) {
       g.fill();
     }
   }
-  const x = W * (level < 0 ? 0.83 : 0.74 + 0.11 * Math.cos(level * 2)),
+  const x =
+      W *
+      (level < 0 || chapter >= 3 ? 0.83 : 0.74 + 0.11 * Math.cos(level * 2)),
     y = 268,
     R = Math.min(106, 0.098 * W);
   const halo = g.createRadialGradient(x, y, R * 0.8, x, y, 390);
@@ -108,7 +117,114 @@ export function backdrop(level = -1, chapter = -1) {
             g.fillRect(x + 12 + l * 25, base + 12 + r * 30, 11, 18);
           }
       }
-      if (k === 1) {
+      if ((k === 1 && chapter === 3) || (k === 0 && chapter === 4)) {
+        g.save();
+        const gold = "#ffcf77",
+          dark = "#29305a";
+        function line(
+          x: number,
+          y: number,
+          u: number,
+          v: number,
+          width: number,
+          color: string,
+        ) {
+          g.beginPath();
+          g.moveTo(x, y);
+          g.lineTo(u, v);
+          g.lineWidth = width;
+          g.strokeStyle = color;
+          g.stroke();
+        }
+        if (chapter === 3) {
+          g.save();
+          g.translate(W * 0.32, 602);
+          for (const s of [-1, 1]) line(0, 0, s * 78, 243, 10, dark);
+          for (const r of [148, 159]) {
+            g.beginPath();
+            g.arc(0, 0, r, 0, Math.PI * 2);
+            g.strokeStyle = "#b6e4ff";
+            g.lineWidth = 3;
+            g.stroke();
+          }
+          for (let j = 0; j < 32; j++) {
+            g.rotate(Math.PI / 16);
+            line(0, 0, 0, 159, 1.8, "#b6e4ff88");
+            dot(0, 160, 8, dark);
+            dot(0, 160, 5, "#ffd7bc");
+          }
+          dot(0, 0, 15, "#ffdfb4");
+          g.restore();
+          g.translate(W * 0.64, 492);
+          g.fillStyle = dark;
+          g.fillRect(-53, -60, 106, 560);
+          g.beginPath();
+          for (const [x, y] of [
+            [-65, -60],
+            [-31, -120],
+            [-31, -158],
+            [0, -247],
+            [31, -158],
+            [31, -120],
+            [65, -60],
+          ])
+            g.lineTo(x, y);
+          g.fill();
+          for (let i = -3; i <= 3; i++) {
+            line(i * 14, 71, i * 14, 385, 6, "#aa8266");
+            line(i * 8, -153, i * 8, -121, 4, gold);
+          }
+          for (const y of [-60, 59, 182, 302]) line(-60, y, 60, y, 7, gold);
+          for (const s of [-1, 1]) line(s * 50, -96, s * 50, 70, 4, gold);
+          dot(0, -247, 6, gold);
+          g.shadowBlur = 22;
+          g.shadowColor = gold;
+          dot(0, 0, 45, "#fff4c2");
+          g.shadowBlur = 0;
+          for (let j = 0; j < 12; j++) {
+            g.rotate(Math.PI / 6);
+            line(0, 32, 0, 42, 4, dark);
+          }
+          line(0, 0, -18, -13, 6, dark);
+          line(0, 0, 9, -31, 4, dark);
+        } else {
+          g.translate(W * 0.64, 295);
+          g.scale(1, 1.16);
+          const span = (i: number) => 10 + 5 * i + 130 * (i / 16) ** 3;
+          for (const s of [-1, 1]) {
+            for (let i = 0; i < 16; i++) {
+              const a = s * span(i),
+                b = s * span(i + 1),
+                y = i * 33;
+              line(a * 0.83, y, b * 0.83, y + 33, Math.abs(a) * 0.35 + 4, dark);
+              for (const f of [0.66, 1]) {
+                line(a * f, y, b * f, y + 33, 4, gold);
+                line(a * f, y, b * (1.66 - f), y + 33, 2, "#f89d68");
+              }
+              dot(a, y, 3, "#fff5b4");
+            }
+          }
+          g.beginPath();
+          g.arc(0, 526, 108, Math.PI, 2 * Math.PI);
+          g.strokeStyle = gold;
+          g.lineWidth = 8;
+          g.stroke();
+          for (const [y, w] of [
+            [0, 18],
+            [297, 73],
+            [396, 118],
+          ]) {
+            line(-w, y, w, y, 19, dark);
+            line(-w, y - 8, w, y - 8, 5, gold);
+            for (let i = -w; i <= w; i += 9) dot(i, y, 2, "#fff6b8");
+          }
+          line(0, 0, 0, -47, 5, gold);
+          g.shadowColor = gold;
+          g.shadowBlur = 24;
+          dot(0, -47, 7, "#fffee2");
+        }
+        g.restore();
+      } else if (k === 1 && chapter === 1) {
         const x = W * 0.666;
         for (const s of [-1, 1]) {
           const X = x + s * 48,

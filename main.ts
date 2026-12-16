@@ -8,6 +8,8 @@ import {
   breeze,
   chapterSize,
   chapters,
+  hints,
+  parisScale,
 } from "./routes";
 import { flights, dailyFlight, bestKey, bestFor, type Flight } from "./flights";
 import * as T from "three";
@@ -42,21 +44,25 @@ const hero = sleigh(scene);
 const spruce = marketTree(scene);
 const cable = gondolaLift(scene);
 const library = new T.Group();
-const templates = Array.from({ length: 4 }, (_, i) => ({
-  house: house(library, i),
-  market: house(library, i, true),
-  child: resident(library, i),
-}));
+const children = Array.from({ length: 4 }, (_, i) => resident(library, i));
+const buildings = new Map<number, T.Group[]>();
+function facade(chapter: number, index: number) {
+  const style = chapter < 0 || chapter === 2 ? 0 : chapter;
+  if (!buildings.has(style))
+    buildings.set(
+      style,
+      Array.from({ length: 4 }, (_, i) => house(library, i, style)),
+    );
+  return buildings.get(style)![index % 4].clone();
+}
 const drift = snowbank(library),
   streetLamp = lamp(library),
   frosty = snowman(library);
 const houses = Array.from({ length: 10 }, (_, i) => {
-  const template = templates[i % 4];
   const o = new T.Group();
-  const cottage = template.house.clone(),
-    market = template.market.clone();
-  o.add(cottage, market);
-  const child = template.child.clone();
+  const building = facade(0, i);
+  o.add(building);
+  const child = children[i % 4].clone();
   child.position.set(-1.22, -2.16, 1.94);
   child.rotation.y = -0.24;
   o.add(child);
@@ -68,8 +74,7 @@ const houses = Array.from({ length: 10 }, (_, i) => {
   o.add(street);
   return {
     o,
-    cottage,
-    market,
+    building,
     child,
     index: i,
     street,
@@ -295,12 +300,11 @@ function showMap(chapter = chapterAt(Math.max(0, level))) {
   });
   const info = document.createElement("p");
   info.textContent =
-    first > 0 && !stars[first - 1]
-      ? "Ukończ poprzednią krainę, by odblokować ten rozdział. " +
-        (chapter === 1
-          ? "W Polsce czekają wysokie kamienice i niskie dachy rynku."
-          : "W Alpach uważaj na gwałtowne podmuchy.")
-      : "Ukończ trasę, by odblokować kolejną. Zachowaj trzy serca i traf idealnie w co najmniej połowę zielonych kominów, by zdobyć trzy gwiazdki.";
+    hints[chapter] +
+    " " +
+    (first > 0 && !stars[first - 1]
+      ? "Ukończ poprzednią krainę, by odblokować ten rozdział."
+      : "Aby zdobyć trzy gwiazdki, zachowaj trzy serca i traf idealnie w co najmniej połowę zielonych kominów.");
   list.append(info);
 }
 function finish() {
@@ -429,9 +433,10 @@ function reset(home = false) {
   if (level !== skyLevel) refreshSky();
   const route = currentRoute();
   passed = deliveries = perfectCount = bestCombo = throws = manualHits = 0;
-  const city = chapterAt(level) === 1;
+  const chapter = chapterAt(level);
+  const city = chapter === 1 || chapter >= 3;
   cable.lift.visible = chapterAt(level) === 2;
-  spruce.visible = city;
+  spruce.visible = chapter === 1;
   spruce.position.set(5.4, -1.268, -3.3);
 
   dist =
@@ -453,8 +458,9 @@ function reset(home = false) {
   bonus = "";
   sparks.length = labels.length = 0;
   houses.forEach((h, i) => {
-    h.market.visible = city;
-    h.cottage.visible = !city;
+    h.o.remove(h.building);
+    h.building = facade(chapter, i);
+    h.o.add(h.building);
     h.index = i;
     h.done = false;
 
@@ -613,7 +619,9 @@ function placeDailyBonus() {
   if (item) bonusObj.position.set(A + item.distance - dist, item.height, 0);
 }
 function catchRadius(good: boolean) {
-  return timer > 0 && bonus === "Magnes" && good ? 1.85 : 0.7;
+  return timer > 0 && bonus === "Magnes" && good
+    ? 1.85
+    : 0.7 * (chapterAt(level) === 4 ? parisScale : 1);
 }
 // Both gift and chimney scroll by dx. Predict in the chimney's frame of reference.
 function canStillLand(chimney: T.Vector3, good: boolean, dx: number) {
@@ -670,7 +678,7 @@ function update(dt: number) {
         6 *
         (Number(keys.has("KeyW") || keys.has("ArrowUp")) -
           Number(keys.has("KeyS") || keys.has("ArrowDown"))),
-    chapterAt(level) === 1 ? 8.44 : 7.25,
+    chapterAt(level) === 1 || chapterAt(level) === 4 ? 8.44 : 7.25,
     Math.min(12.5, H - 3.12),
   );
   pitch = T.MathUtils.damp(pitch, Math.sign(Y - previousY) * 0.096, 8, dt);
@@ -919,6 +927,20 @@ function draw(dt: number) {
     g.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
   const scale = hero.root.scale.x;
+  const london = chapterAt(level) === 3;
+  const fogDensity = (level % chapterSize) / chapterSize;
+  if (london) {
+    g.save();
+    g.globalAlpha = 0.38 + fogDensity * 0.26;
+    g.scale(2.6, 1);
+    for (let i = 0; i < 14; i++) {
+      const u =
+        ((i * 0.618 + t * 0.021 * (1 + (i % 3)) * 0.51) % 1) * (W / 2.6 + 7) -
+        3.5;
+      glow(u, sy(4.55 + 1.4 * Math.cos(i * 13 + t * 0.55)), 3.3, "#d1ebfa");
+    }
+    g.restore();
+  }
 
   glow(
     hero.nose.x,
@@ -1043,11 +1065,26 @@ function draw(dt: number) {
       g.strokeStyle = h.good ? "#8effc5" : "#ff5463";
       g.lineWidth = 0.07;
       g.beginPath();
-      g.ellipse(x, sy(y), 0.76, 0.18, 0, 0, 7);
+      g.ellipse(
+        x,
+        sy(y),
+        chapterAt(level) === 4 ? 0.76 * parisScale : 0.76,
+        0.18,
+        0,
+        0,
+        7,
+      );
       g.stroke();
     }
     const z = sy(y) - 0.85 + 0.055 * Math.sin(t * 4 + x),
       c = h.good ? "#00ad78" : "#ee2146";
+    g.save();
+    if (london)
+      g.globalAlpha = T.MathUtils.clamp(
+        (A + 13 - 3 * fogDensity - x) / 3,
+        0.06,
+        1,
+      );
     glow(x, z, 1.04, c);
     disc(x, z, 0.45, "#fffada");
     disc(x, z, 0.395, c);
@@ -1071,6 +1108,7 @@ function draw(dt: number) {
         g.stroke();
       }
     }
+    g.restore();
   }
   if (!home) {
     for (let f = 0.04; f < 1.2; f += 0.077) {

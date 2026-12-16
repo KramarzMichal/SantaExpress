@@ -1,4 +1,5 @@
 import * as T from "three";
+import { parisScale } from "./routes";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 type Parent = T.Object3D;
@@ -417,19 +418,92 @@ function townhouse(o: T.Group, n: number, wall: string) {
     box(o, trim, s * 1.17, -1.438, 1.996, 1.258, 0.074, 0.073);
   }
 }
-export function house(p: Parent, n: number, city = false) {
+function capitalRoof(o: T.Group, wall: string, paris: boolean) {
+  const trim = paris ? "#1b2c52" : "#653039";
+  const cornice = paris ? "#ffedcb" : "#f2cfa0";
+  if (paris) {
+    box(o, trim, 0, 0.62, 0, 4.24, 1.58, 2.77, 0.16);
+    box(o, snow, 0, 1.39, 0, 4.27, 0.21, 2.84, 0.1);
+    box(o, "#364870", 0, 0.58, 1.31, 4.22, 1.65, 0.21).rotation.x = -0.36;
+    for (let j = -5; j <= 5; j++)
+      box(o, trim, j * 0.388, 0.58, 1.446, 0.035, 1.65, 0.035).rotation.x =
+        -0.36;
+  } else {
+    box(o, wall, 0, 0.57, 0, 4, 1.21, 3);
+    for (let j = 0; j < 15; j++) {
+      box(o, trim, 0, 1.08 - j * 0.22, 1.508, 4, 0.02, 0.025);
+      for (let i = 0; i < 6; i++)
+        box(
+          o,
+          trim,
+          -1.89 + i * 0.65 + (j % 2) * 0.32,
+          0.97 - j * 0.22,
+          1.51,
+          0.02,
+          0.22,
+          0.025,
+        );
+    }
+    box(o, trim, 0, 1.15, 0, 4.26, 0.19, 3.37);
+    box(o, snow, 0, 1.29, 0, 4.34, 0.19, 3.42, 0.09);
+    for (let j = 0; j < 7; j++)
+      box(o, cornice, (j - 3) * 0.612, 0.989, 1.588, 0.13, 0.225, 0.15);
+  }
+  box(o, cornice, 0, -0.196, 1.55, 4.23, 0.143, 0.273);
+  for (const x of [-1.25, 0, 1.25]) {
+    box(o, cornice, x, 0.45, 1.521, 0.94, 1.03, 0.22, 0.07);
+    if (paris) {
+      for (const side of [-1, 1])
+        box(
+          o,
+          snow,
+          x + side * 0.258,
+          1.102,
+          1.445,
+          0.671,
+          0.123,
+          0.87,
+          0.06,
+        ).rotation.z = -side * 0.53;
+    }
+    if (x) {
+      box(o, "!#ffcd79", x, 0.475, 1.658, 0.7, 0.805, 0.07);
+      box(o, trim, x, 0.475, 1.7, 0.06, 0.829, 0.047);
+      box(o, trim, x, 0.47, 1.7, 0.748, 0.064, 0.045);
+      if (paris) {
+        box(o, cornice, x, -1.88, 1.713, 1.46, 0.17, 0.705);
+        for (let j = -3; j <= 3; j++)
+          box(o, trim, x + j * 0.202, -1.595, 2.026, 0.041, 0.5, 0.047);
+        box(o, trim, x, -1.344, 2.03, 1.36, 0.055, 0.058);
+      }
+    }
+  }
+  for (let i = -9; i <= 9; i++) {
+    const y = -0.35 + 0.091 * Math.cos(i * 0.677);
+    ball(o, "#165248", i * 0.211, y, 1.79, 0.315, 0.21, 0.205);
+    ball(o, i % 3 ? "!#ffdf84" : red, i * 0.211, y - 0.053, 1.89, 0.105);
+  }
+}
+export function house(p: Parent, n: number, chapter = 0) {
+  const city = chapter === 1 || chapter === 3 || chapter === 4;
   const root = group(p),
     o = group(root, -0.79, -2.14, 0);
   o.rotation.y = -0.24;
-  const wall = city
-    ? ["#cc5252", "#269785", "#dc8a47", "#8a6396"][n]
-    : ["#bb4740", "#277784", "#81487a", "#bf6b39"][n];
+  const wall =
+    chapter === 3
+      ? ["#ac4e39", "#803a37", "#b45843", "#903d27"][n]
+      : chapter === 4
+        ? ["#ffce94", "#f6bb95", "#d8b695", "#e39676"][n]
+        : city
+          ? ["#cc5252", "#269785", "#dc8a47", "#8a6396"][n]
+          : ["#bb4740", "#277784", "#81487a", "#bf6b39"][n];
   box(o, wall, 0, -1.87, 0, 4, 4, 3);
   if (!city)
     for (let i = 0; i < 9; i++)
       box(o, "#682e46", 0, -i * 0.45, 1.505, 3.98, 0.034, 0.04);
   const shop = city || n % 2 === 1;
-  if (city) townhouse(o, n, wall);
+  if (chapter === 3 || chapter === 4) capitalRoof(o, wall, chapter === 4);
+  else if (city) townhouse(o, n, wall);
   else if (shop) shopRoof(o, n);
   else box(o, wall, 0, -0.17, 0, 2.83, 2.83, 2.98).rotation.z = Math.PI / 4;
   for (const i of [-1, 1]) {
@@ -554,11 +628,13 @@ export function house(p: Parent, n: number, city = false) {
       1.69,
       0.2,
     );
-  box(root, "#8e3841", 0, -1, 0, 1.08, 1.83, 1.07);
+  const stack = group(root);
+  if (chapter === 4) stack.scale.x = parisScale;
+  box(stack, "#8e3841", 0, -1, 0, 1.08, 1.83, 1.07);
   for (let j = 0; j < 5; j++)
     for (let i = -1; i <= 1; i++)
       box(
-        root,
+        stack,
         j % 2 ? "#b74836" : "#ce6045",
         i * 0.36,
         -0.39 - j * 0.29,
@@ -567,10 +643,10 @@ export function house(p: Parent, n: number, city = false) {
         0.26,
         0.04,
       );
-  box(root, "#632d41", 0, -0.24, 0, 1.39, 0.31, 1.37, 0.07);
-  box(root, snow, 0, -0.08, 0, 1.47, 0.22, 1.45, 0.105);
-  box(root, "#241636", 0, 0.041, 0, 1.08, 0.015, 1.05);
-  box(root, snow, 0, 0.053, 0.577, 1.33, 0.115, 0.203, 0.055);
+  box(stack, "#632d41", 0, -0.24, 0, 1.39, 0.31, 1.37, 0.07);
+  box(stack, snow, 0, -0.08, 0, 1.47, 0.22, 1.45, 0.105);
+  box(stack, "#241636", 0, 0.041, 0, 1.08, 0.015, 1.05);
+  box(stack, snow, 0, 0.053, 0.577, 1.33, 0.115, 0.203, 0.055);
   return bake(root);
 }
 export function pine(p: Parent) {

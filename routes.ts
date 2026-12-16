@@ -1,5 +1,13 @@
 // Letters encode chimney heights. Uppercase marks a delivery.
-export const chapters = ["Laponia", "Polska", "Alpy"];
+export const chapters = ["Laponia", "Polska", "Alpy", "Londyn", "Paryż"];
+export const hints = [
+  "Pierwsze loty nad ośnieżonymi dachami.",
+  "Uważaj na wysokie kamienice i niskie dachy rynku.",
+  "W Alpach czekają gwałtowne podmuchy.",
+  "Mgła skrywa odległe cele. Symbole rozjaśniają się, gdy zbliżasz się do domu.",
+  "Kominy są węższe. Zrzucaj prezent, gdy zaświeci się zielona obręcz.",
+];
+export const parisScale = 0.65;
 export const chapterSize = 10;
 export const chapterAt = (index: number) => Math.floor(index / chapterSize);
 export const routes = [
@@ -77,6 +85,76 @@ export const routes = [
     street: "DCAcBAdDcBCdaDBCbcDaBCaA",
     speed: 6.6,
     wind: 5,
+  },
+  { name: "Nad Tamizą", street: "AcBDaCbDBACd", speed: 5.6, wind: 1 },
+  {
+    name: "Dzwony Westminsteru",
+    street: "BdACbaDCCdaBA",
+    speed: 5.7,
+    wind: 1.2,
+  },
+  { name: "Ceglane dachy", street: "DAcABDCadBCaDB", speed: 5.8, wind: 1.5 },
+  { name: "Pod latarniami", street: "CaBAdBCdAdBCaDA", speed: 5.9, wind: 1.7 },
+  { name: "Most we mgle", street: "BdACbDdBAcBDaABC", speed: 6, wind: 2 },
+  {
+    name: "Londyńskie oko",
+    street: "ACbaDCbABDaCbdCAB",
+    speed: 6.1,
+    wind: 2.4,
+  },
+  {
+    name: "Zegar wybija północ",
+    street: "CDAcbDBaBCbcDDAbCA",
+    speed: 6.25,
+    wind: 2.5,
+  },
+  {
+    name: "Ulica Baker Street",
+    street: "DaBCdcBADcaDBcAaCBD",
+    speed: 6.4,
+    wind: 2.6,
+  },
+  {
+    name: "Gęsta mgła",
+    street: "ABcDaBCdDBacDBCDbaCBD",
+    speed: 6.5,
+    wind: 2.9,
+  },
+  {
+    name: "Światła Londynu",
+    street: "BdcADbcADBCacDBcBaDACbAD",
+    speed: 6.7,
+    wind: 3,
+  },
+  { name: "Pod wieżą Eiffla", street: "DbCAcABadDCB", speed: 5.45, wind: 0 },
+  { name: "Łacińskie uliczki", street: "ABdDaBCadBCDA", speed: 5.6, wind: 1 },
+  { name: "Sekwana", street: "DcBACaDdbACBdC", speed: 5.8, wind: 1.4 },
+  { name: "Wyspa Cité", street: "BCadBDAcbCABdcDA", speed: 5.9, wind: 1.5 },
+  { name: "Dachy Montmartre", street: "BDcAeDCaBeDAdBAC", speed: 6, wind: 1.8 },
+  {
+    name: "Pola Elizejskie",
+    street: "DaEBacDCAeBdbCEAD",
+    speed: 6.15,
+    wind: 2,
+  },
+  { name: "Nad operą", street: "CaBDEaAcBDceCABdDB", speed: 6.3, wind: 2.3 },
+  {
+    name: "Złote balkony",
+    street: "ABeDCadBCdEBaADEcDB",
+    speed: 6.45,
+    wind: 2.5,
+  },
+  {
+    name: "Wąskie kominy",
+    street: "EDbACaDBceDABEdcBCaaDCE",
+    speed: 6.6,
+    wind: 2.8,
+  },
+  {
+    name: "Miasto świateł",
+    street: "ABcEDbaCBaEDCdBAceDEBcaDA",
+    speed: 6.8,
+    wind: 3.2,
   },
 ];
 export function breeze(index: number, distance: number, strength: number) {

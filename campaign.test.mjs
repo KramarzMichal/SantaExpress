@@ -57,6 +57,8 @@ await playScenario(async ({ page, advance, click, snap, errors }) => {
       await page.keyboard.press("Space");
       if (i === chapterSize && j === 0) await snap("rynek");
       if (i === 2 * chapterSize && j === 0) await snap("alps");
+      if (i === 3 * chapterSize && j === 0) await snap("london");
+      if (i === 4 * chapterSize && j === 0) await snap("paris");
       if (i === 0 && j === 0) {
         await to(elapsed + 875);
         await snap("first-delivery");
